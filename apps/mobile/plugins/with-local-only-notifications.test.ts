@@ -74,6 +74,10 @@ describe("local-only notification configuration", () => {
     );
     expect(permissions).not.toContain("android.permission.SCHEDULE_EXACT_ALARM");
     expect(permissions).not.toContain("android.permission.USE_EXACT_ALARM");
+    const application = native.android.manifest.manifest.application[0].$;
+    expect(application["android:fullBackupContent"]).toBe("@xml/moje_auto_backup_rules");
+    expect(application["android:dataExtractionRules"]).toBe("@xml/moje_auto_data_extraction_rules");
+    expect(config.plugins).toContainEqual(["expo-sqlite", { useSQLCipher: true }]);
   });
   it("removes the push entitlement without altering unrelated signing capabilities", () => {
     const config = {

@@ -16,30 +16,38 @@ jest.mock("drizzle-orm/expo-sqlite/migrator", () => ({
   migrate: (...arguments_: unknown[]) => mockMigrate(...arguments_),
 }));
 
+const mockOpenEncryptedStorage = jest.fn();
+jest.mock("@/infrastructure/storage/local-storage-bootstrap", () => ({
+  openEncryptedStorage: (...arguments_: unknown[]) => mockOpenEncryptedStorage(...arguments_),
+}));
+
 jest.mock("./migrations/migrations", () => ({
   __esModule: true,
   default: { journal: { entries: [] }, migrations: {} },
 }));
 
-import { databaseName, initializeDatabase } from "./database";
+import { databaseName, initializeDatabase, storageDependencies } from "./database";
 
 describe("initializeDatabase", () => {
   beforeEach(() => {
     mockExecAsync.mockResolvedValue(undefined);
     mockCloseAsync.mockResolvedValue(undefined);
-    mockOpenDatabaseAsync.mockResolvedValue({
-      closeAsync: mockCloseAsync,
-      execAsync: mockExecAsync,
-    });
+    const connection = { closeAsync: mockCloseAsync, execAsync: mockExecAsync };
+    mockOpenDatabaseAsync.mockResolvedValue(connection);
+    mockOpenEncryptedStorage.mockResolvedValue(connection);
     mockDrizzle.mockReturnValue({ kind: "drizzle-database" });
     mockMigrate.mockResolvedValue(undefined);
   });
 
-  it("configures SQLite and applies migrations before returning the database", async () => {
+  it("opens only the verified encrypted database before configuring WAL and migrations", async () => {
     const handle = await initializeDatabase();
 
-    expect(databaseName).toBe("moje_auto.db");
-    expect(mockOpenDatabaseAsync).toHaveBeenCalledWith("moje_auto.db");
+    expect(databaseName).toBe("moje_auto.encrypted.db");
+    expect(mockOpenEncryptedStorage).toHaveBeenCalledWith(storageDependencies);
+    expect(mockOpenDatabaseAsync).not.toHaveBeenCalled();
+    expect(mockOpenEncryptedStorage.mock.invocationCallOrder[0]).toBeLessThan(
+      mockExecAsync.mock.invocationCallOrder[0],
+    );
     expect(mockExecAsync).toHaveBeenCalledWith(
       "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;",
     );
@@ -54,6 +62,25 @@ describe("initializeDatabase", () => {
 
     await handle.close();
     expect(mockCloseAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("supplies the native vault key only to keyed connections", async () => {
+    await storageDependencies.openDatabase("moje_auto.encrypted.db", true);
+    await storageDependencies.openDatabase("moje_auto.db", false);
+
+    expect(mockOpenDatabaseAsync).toHaveBeenNthCalledWith(1, "moje_auto.encrypted.db", {
+      useVaultKey: true,
+    });
+    expect(mockOpenDatabaseAsync).toHaveBeenNthCalledWith(2, "moje_auto.db", undefined);
+  });
+
+  it("does not open any database when encrypted storage is unavailable", async () => {
+    const failure = new Error("Local storage is unavailable");
+    mockOpenEncryptedStorage.mockRejectedValueOnce(failure);
+
+    await expect(initializeDatabase()).rejects.toBe(failure);
+    expect(mockExecAsync).not.toHaveBeenCalled();
+    expect(mockMigrate).not.toHaveBeenCalled();
   });
 
   it("closes the SQLite connection when migration fails", async () => {

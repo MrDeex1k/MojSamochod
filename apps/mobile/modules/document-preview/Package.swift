@@ -11,7 +11,10 @@ let package = Package(
     .target(
       name: "DocumentPreview",
       path: "ios",
-      linkerSettings: [.linkedFramework("PDFKit"), .linkedFramework("UIKit")]
+      linkerSettings: [
+        .linkedFramework("CryptoKit"), .linkedFramework("PDFKit"), .linkedFramework("Security"),
+        .linkedFramework("UIKit"),
+      ]
     )
   ]
 )

@@ -25,54 +25,7 @@ public class DocumentImportModule: Module {
         host.present(picker, animated: true)
       }
     }.runOnQueue(.main)
-
-    AsyncFunction("copyToStaging") { (token: String, destination: URL, limit: Int) -> Bool in
-      guard token.hasPrefix(bookmarkPrefix),
-        let bookmark = Data(base64Encoded: String(token.dropFirst(bookmarkPrefix.count))),
-        destination.isFileURL, limit > 0 else { throw ImportError.invalidSource }
-      let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("managed-objects/staging")
-      guard (try? destination.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) != true,
-        destination.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath().path == root.standardizedFileURL.resolvingSymlinksInPath().path else { throw ImportError.invalidSource }
-      var stale = false
-      let source = try URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
-      let scoped = source.startAccessingSecurityScopedResource()
-      defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-
-      var coordinationError: NSError?
-      var result: Result<Bool, Error>?
-      NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError) { url in
-        result = Result { try copyBounded(url, to: destination, limit: limit) }
-      }
-      if let coordinationError { throw coordinationError }
-      guard let result else { throw ImportError.invalidSource }
-      return try result.get()
-    }
   }
-}
-
-private enum ImportError: Error { case invalidSource }
-
-private func copyBounded(_ source: URL, to destination: URL, limit: Int) throws -> Bool {
-  let input = try FileHandle(forReadingFrom: source)
-  defer { try? input.close() }
-  try Data().write(to: destination)
-  var completed = false
-  defer {
-    if !completed { try? FileManager.default.removeItem(at: destination) }
-  }
-  let output = try FileHandle(forWritingTo: destination)
-  defer { if !completed { try? output.close() } }
-  var total = 0
-  while let bytes = try input.read(upToCount: min(65535, limit - total) + 1), !bytes.isEmpty {
-    if bytes.count > limit - total { return false }
-    total += bytes.count
-    try output.write(contentsOf: bytes)
-  }
-  guard total > 0 else { return false }
-  try output.close()
-  completed = true
-  return true
 }
 
 @MainActor private final class DocumentSelection: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {

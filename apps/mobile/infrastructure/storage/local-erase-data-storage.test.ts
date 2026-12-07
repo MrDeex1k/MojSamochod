@@ -64,6 +64,15 @@ import type { AppDatabase } from "@/infrastructure/database/database";
 const make = () =>
   new EraseAllData(new LocalEraseDataStorage({} as AppDatabase), async () => ({ ok: true }));
 
+const marker = "/documents/erase-data-pending";
+const keysCheckpoint = "/documents/erase-data-completed-keys";
+/** Simulates the storage bootstrap wiping databases and rotating keys with no open connection. */
+const rotateKeys = () => mockPaths.add(keysCheckpoint);
+const outsideErase = () =>
+  [...mockPaths].filter(
+    (path) => path !== "/cache" && path !== marker && !path.startsWith("/documents/erase-data-"),
+  );
+
 beforeEach(() => {
   mockPaths.clear();
   mockFailDeletion = false;
@@ -87,14 +96,18 @@ it("removes picker and image-processing copies and retains the marker until ever
   expect(mockPaths.has("/documents/erase-data-pending")).toBe(true);
   mockFailDeletion = false;
   expect((await make().resume()).ok).toBe(true);
+  expect(outsideErase()).toEqual(["/originals/doc.pdf"]);
+  rotateKeys();
+  expect((await make().resume()).ok).toBe(true);
   expect([...mockPaths]).toEqual(["/originals/doc.pdf"]);
 });
 
 it("completes erasure when the OS has removed the cache directory", async () => {
   mockPaths.add("/documents/managed-objects/objects/doc.pdf");
+  mockPaths.add("/documents/vault/objects/doc");
   expect((await make().erase()).ok).toBe(true);
-  expect(mockPaths.has("/documents/managed-objects/objects/doc.pdf")).toBe(false);
-  expect(mockPaths.has("/documents/erase-data-pending")).toBe(false);
+  expect(outsideErase()).toEqual([]);
+  expect(mockPaths.has(marker)).toBe(true);
 });
 
 it("retains the pending marker when cache listing fails and resumes when accessible", async () => {
@@ -105,6 +118,8 @@ it("retains the pending marker when cache listing fails and resumes when accessi
   expect(mockPaths.has("/documents/erase-data-pending")).toBe(true);
   expect(mockPaths.has(pickerCopy)).toBe(true);
   mockFailList = false;
+  expect((await make().resume()).ok).toBe(true);
+  rotateKeys();
   expect((await make().resume()).ok).toBe(true);
   expect(mockPaths.size).toBe(0);
 });
@@ -119,6 +134,7 @@ it("resumes only outstanding stages after notification failure, including across
   });
   expect((await erase.erase()).ok).toBe(false);
   expect(mockPaths.has(doc)).toBe(false);
+  rotateKeys();
   const restarted = new LocalEraseDataStorage(db);
   const removeFiles = jest.spyOn(restarted, "clearFiles");
   const clearDatabase = jest.spyOn(restarted, "clearDatabase");
@@ -126,4 +142,27 @@ it("resumes only outstanding stages after notification failure, including across
   expect(removeFiles).not.toHaveBeenCalled();
   expect(clearDatabase).not.toHaveBeenCalled();
   expect(mockPaths.has("/documents/erase-data-pending")).toBe(false);
+});
+
+it("keeps the marker until the bootstrap rotated keys, then clears every checkpoint", async () => {
+  mockPaths.add("/documents/vault/objects/photo");
+  expect((await make().erase()).ok).toBe(true);
+  expect(mockPaths.has(marker)).toBe(true);
+  expect(mockPaths.has("/documents/erase-data-completed-files")).toBe(true);
+  rotateKeys();
+  const restarted = new LocalEraseDataStorage({} as AppDatabase);
+  const removeFiles = jest.spyOn(restarted, "clearFiles");
+  expect((await new EraseAllData(restarted, async () => ({ ok: true })).resume()).ok).toBe(true);
+  expect(removeFiles).not.toHaveBeenCalled();
+  expect([...mockPaths]).toEqual(["/cache"]);
+});
+
+it("ignores checkpoints left by an interrupted finish when a new erase begins", async () => {
+  rotateKeys();
+  mockPaths.add("/documents/erase-data-completed-files");
+  mockPaths.add("/documents/vault/objects/photo");
+  expect((await make().erase()).ok).toBe(true);
+  expect(mockPaths.has("/documents/vault/objects/photo")).toBe(false);
+  expect(mockPaths.has(marker)).toBe(true);
+  expect(mockPaths.has(keysCheckpoint)).toBe(false);
 });

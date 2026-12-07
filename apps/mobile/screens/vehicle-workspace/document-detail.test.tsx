@@ -207,6 +207,16 @@ describe("DocumentDetail", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(services.delete).toHaveBeenCalledWith(vehicle.id, document.id);
   });
+
+  it("releases the decrypted view when the document is no longer displayed", async () => {
+    const services = service();
+    const view = await renderDocument(services);
+    await waitFor(() => expect(services.getFile).toHaveBeenCalledTimes(1));
+
+    await view.unmount();
+
+    expect(services.releaseFile).toHaveBeenCalledWith(document);
+  });
 });
 
 function service(): jest.Mocked<VehicleDocumentService> {
@@ -219,6 +229,7 @@ function service(): jest.Mocked<VehicleDocumentService> {
     getFile: jest.fn(async () =>
       repositorySuccess({ mimeType: "image/png", name: "invoice.png", uri: "file:///invoice.png" }),
     ),
+    releaseFile: jest.fn(async () => undefined),
   } as unknown as jest.Mocked<VehicleDocumentService>;
 }
 

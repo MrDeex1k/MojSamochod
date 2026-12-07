@@ -74,6 +74,8 @@ export function DocumentDetail({
       });
     return () => {
       active = false;
+      // The decrypted view exists only while this document is displayed.
+      void documents.releaseFile(document);
     };
   }, [document, documents, attempt]);
 

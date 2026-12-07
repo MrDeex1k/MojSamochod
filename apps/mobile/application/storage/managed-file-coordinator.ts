@@ -122,14 +122,23 @@ export class ManagedFileCoordinator {
     return result;
   }
 
+  /**
+   * Materializes a ready file as a private plaintext view scoped to its identifier. Callers must
+   * release the view when it is no longer displayed; remaining views are removed at startup.
+   */
   async getReadyUri(id: ManagedFileId): Promise<RepositoryResult<string | null>> {
     const metadata = await this.repository.getReady(id);
     if (!metadata.ok) return metadata;
     if (!metadata.value) return { ok: true, value: null };
-    const uri = this.storage.getUri(metadata.value.storageKey);
+    const uri = await this.storage.openView(metadata.value.storageKey, id);
     return uri.ok
       ? { ok: true, value: uri.value }
       : storageFailure(uri.error, "managedFile.getReadyUri");
+  }
+
+  /** Removes the plaintext view of a file. Releasing an unknown or released view succeeds. */
+  releaseView(id: ManagedFileId): Promise<void> {
+    return this.storage.releaseView(id);
   }
 
   getReady(id: ManagedFileId): Promise<RepositoryResult<ReadyManagedFileMetadata | null>> {
@@ -199,6 +208,7 @@ export class ManagedFileCoordinator {
 
     for (const metadata of pending.value) {
       if (metadata.status === "deleting") {
+        await this.storage.releaseView(metadata.id);
         const removed = await this.storage.delete(metadata.storageKey);
         if (!removed.ok) return storageFailure(removed.error, "managedFile.reconcile");
         const deleted = await this.repository.delete(metadata.id);
@@ -227,6 +237,7 @@ export class ManagedFileCoordinator {
 
     const deleting = await this.repository.markDeleting(id, utcTimestampFromDate(this.clock.now()));
     if (!deleting.ok) return deleting;
+    await this.storage.releaseView(id);
     const removed = await this.storage.delete(metadata.value.storageKey);
     if (!removed.ok) return storageFailure(removed.error, "managedFile.remove");
     const deleted = await this.repository.delete(id);

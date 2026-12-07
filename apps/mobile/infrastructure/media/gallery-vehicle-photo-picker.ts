@@ -1,4 +1,4 @@
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
@@ -198,10 +198,22 @@ async function processResult(
     ],
     { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG },
   );
+  discardPickerCopy(asset.uri);
   return {
     kind: "selected",
     mimeType: "image/jpeg",
     originalName: asset.fileName ?? "vehicle-photo.jpg",
     uri: processed.uri,
   };
+}
+
+/** Removes the picker's unencrypted intermediate copy; startup cleanup covers any failure. */
+function discardPickerCopy(uri: string): void {
+  try {
+    const pickerCache = new Directory(Paths.cache, "ImagePicker").uri;
+    const copy = new File(uri);
+    if (copy.uri.startsWith(pickerCache) && copy.exists) copy.delete();
+  } catch {
+    // The original stays in the gallery; only the app-owned cache copy is removed.
+  }
 }

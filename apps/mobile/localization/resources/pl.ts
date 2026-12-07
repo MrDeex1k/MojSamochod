@@ -26,7 +26,7 @@ export const pl = {
   dataManagement: {
     title: "Twoje dane",
     privacy:
-      "Historia pojazdu i załączniki są przechowywane na tym urządzeniu. Nie ma konta, synchronizacji ani analityki. Aplikacja nie oferuje eksportu ani odtwarzania. Kopiami urządzenia zarządza system operacyjny.",
+      "Historia pojazdu i załączniki są przechowywane wyłącznie na tym urządzeniu i szyfrowane kluczami z nim powiązanymi. Nie ma konta, synchronizacji ani analityki, a aplikacja nie oferuje eksportu ani odtwarzania. Zaszyfrowane dane są wyłączone z kopii zapasowych i przenoszenia urządzenia, więc po jego utracie, zresetowaniu lub wymianie nie da się ich odzyskać.",
     confirmTitle: "Usunąć wszystkie dane?",
     confirmDescription:
       "Trwale usuniesz pojazd, historię, dokumenty, zdjęcia i zaplanowane przypomnienia z aplikacji. Oryginały w galerii i źródłowych plikach pozostaną bez zmian. Tej operacji nie można cofnąć.",
@@ -101,7 +101,7 @@ export const pl = {
     channelName: "Przypomnienia o pojeździe",
     insuranceTitle: "Termin ubezpieczenia",
     inspectionTitle: "Termin badania technicznego",
-    validUntil: "{{vehicle}} - ważne do {{date}}.",
+    validUntil: "Ważne do {{date}}.",
   },
   common: {
     save: "Zapisz",
@@ -114,7 +114,18 @@ export const pl = {
     errorDescription:
       "Nie udało się przygotować lokalnej bazy danych. Twoje dane nie zostały usunięte.",
     errorTitle: "Nie można uruchomić aplikacji",
+    keysLostAction: "Usuń dane i zacznij od nowa",
+    keysLostConfirmAction: "Usuń trwale",
+    keysLostConfirmDescription:
+      "Trwale usuniesz nieczytelne dane pojazdu, dokumenty i zdjęcia z aplikacji. Oryginały w galerii i źródłowych plikach pozostaną bez zmian. Tej operacji nie można cofnąć.",
+    keysLostConfirmTitle: "Usunąć nieczytelne dane?",
+    keysLostDescription:
+      "Klucze szyfrujące Twoje dane nie są już dostępne na tym urządzeniu, na przykład po odtworzeniu lub przeniesieniu urządzenia. Zaszyfrowanych danych nie można odczytać. Nic nie zostało usunięte.",
+    keysLostTitle: "Nie można odszyfrować danych",
     loading: "Przygotowywanie danych",
+    lockedDescription:
+      "Dane są chronione, gdy urządzenie jest zablokowane. Odblokuj je i spróbuj ponownie.",
+    lockedTitle: "Odblokuj urządzenie",
   },
   documents: {
     fullscreenPreview: "Otwórz na pełnym ekranie",

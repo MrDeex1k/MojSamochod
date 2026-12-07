@@ -61,16 +61,15 @@ describe("LocalObjectStorage", () => {
 
       expect(result.ok).toBe(valid);
       expect(driver.files.size).toBe(valid ? 1 : 0);
-      expect(driver.readCalls).toBe(valid ? 1 : 0);
       if (!valid) expect(result).toMatchObject({ error: { kind: "invalid-source" } });
     },
   );
 
-  it("cleans up an incomplete stream when the native copy reports a size failure", async () => {
+  it("cleans up an incomplete stream when the native import reports a size failure", async () => {
     const driver = new MemoryDriver(new Uint8Array());
-    jest.spyOn(driver, "copyFrom").mockImplementation(async (_uri, key) => {
+    jest.spyOn(driver, "importFrom").mockImplementation(async (_uri, key) => {
       driver.files.set(key, new Uint8Array(64));
-      return false;
+      return null;
     });
 
     const result = await new LocalObjectStorage(driver).stage({
@@ -81,7 +80,6 @@ describe("LocalObjectStorage", () => {
     });
     expect(result).toMatchObject({ ok: false, error: { kind: "invalid-source" } });
     expect(driver.files.size).toBe(0);
-    expect(driver.readCalls).toBe(0);
   });
 
   it("removes a staged photo that exceeds the final size limit", async () => {
@@ -97,7 +95,6 @@ describe("LocalObjectStorage", () => {
 
     expect(result).toMatchObject({ error: { kind: "invalid-source" }, ok: false });
     expect(driver.files.size).toBe(0);
-    expect(driver.readCalls).toBe(0);
   });
 
   it("commits idempotently and treats repeated deletion as success", async () => {
@@ -128,10 +125,10 @@ describe("LocalObjectStorage", () => {
 
   it("cleans up a partial copy after a disk-full failure without touching the original", async () => {
     const driver = new MemoryDriver(new Uint8Array([1, 2, 3]));
-    const copy = driver.copyFrom.bind(driver);
+    const importFrom = driver.importFrom.bind(driver);
     const cause = new Error("ENOSPC");
-    driver.copyFrom = async (uri, key) => {
-      await copy(uri, key);
+    driver.importFrom = async (uri, key, maximumBytes) => {
+      await importFrom(uri, key, maximumBytes);
       throw cause;
     };
     const remove = jest.spyOn(driver, "delete");
@@ -175,7 +172,7 @@ describe("LocalObjectStorage", () => {
     expect(driver.files.size).toBe(0);
   });
 
-  it("resolves a committed photo after the storage service is recreated", async () => {
+  it("materializes a committed photo as a scoped view after the storage service is recreated", async () => {
     const driver = new MemoryDriver(new Uint8Array([1, 2, 3]));
     const firstStorage = new LocalObjectStorage(driver);
     const staged = await firstStorage.stage({
@@ -190,27 +187,87 @@ describe("LocalObjectStorage", () => {
 
     const reopenedStorage = new LocalObjectStorage(driver);
 
-    expect(reopenedStorage.getUri(committed.value.storageKey)).toEqual({
+    await expect(
+      reopenedStorage.openView(committed.value.storageKey, managedFileId),
+    ).resolves.toEqual({
       ok: true,
-      value: `file:///managed-objects/objects/${managedFileId}.jpg`,
+      value: `file:///vault-view/${managedFileId}/${managedFileId}.jpg`,
     });
+    expect(driver.views.has(managedFileId)).toBe(true);
+    await reopenedStorage.releaseView(managedFileId);
+    expect(driver.views.has(managedFileId)).toBe(false);
+  });
+
+  it("does not release plaintext for an object that fails authentication", async () => {
+    const driver = new MemoryDriver(new Uint8Array([1, 2, 3]));
+    const storage = new LocalObjectStorage(driver);
+    const staged = await storage.stage({
+      extension: "pdf",
+      managedFileId,
+      maximumBytes: 100,
+      sourceUri: "file:///selected.pdf",
+    });
+    if (!staged.ok) throw new Error("Expected staged object");
+    const committed = await storage.commit(staged.value);
+    if (!committed.ok) throw new Error("Expected committed object");
+    driver.tampered.add(committed.value.storageKey);
+
+    await expect(
+      storage.openView(committed.value.storageKey, managedFileId),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { kind: "integrity-failure" },
+    });
+    expect(driver.views.size).toBe(0);
+  });
+
+  it("rejects view scopes that could leave the private view directory", async () => {
+    const driver = new MemoryDriver(new Uint8Array([1]));
+    const storage = new LocalObjectStorage(driver);
+    const materialize = jest.spyOn(driver, "materialize");
+
+    await expect(
+      storage.openView(`objects/${managedFileId}.jpg` as never, "../outside"),
+    ).resolves.toMatchObject({ ok: false, error: { kind: "integrity-failure" } });
+    expect(materialize).not.toHaveBeenCalled();
   });
 });
 
 class MemoryDriver implements ObjectStorageDriver {
   readonly copiedSources: string[] = [];
   readonly files = new Map<string, Uint8Array<ArrayBuffer>>();
-  readCalls = 0;
+  readonly tampered = new Set<string>();
+  readonly views = new Set<string>();
 
   constructor(private readonly source: Uint8Array<ArrayBuffer>) {}
 
-  async copyFrom(sourceUri: string, key: string): Promise<boolean> {
+  async importFrom(sourceUri: string, key: string, maximumBytes: number) {
     this.copiedSources.push(sourceUri);
+    // The native vault rejects empty and oversized sources before writing an object.
+    if (this.source.byteLength <= 0 || this.source.byteLength > maximumBytes) return null;
     this.files.set(key, this.source);
-    return true;
+    return this.inspect(key);
   }
 
-  async copyTo(): Promise<void> {}
+  async inspect(key: string) {
+    const value = this.files.get(key);
+    if (!value || this.tampered.has(key)) return null;
+    const hash = await mockDigest();
+    return {
+      byteSize: value.byteLength,
+      sha256: [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
+    };
+  }
+
+  async materialize(key: string, scope: string): Promise<string | null> {
+    if (!(await this.inspect(key))) return null;
+    this.views.add(scope);
+    return `file:///vault-view/${scope}/${key.split("/")[1]}`;
+  }
+
+  async releaseView(scope: string): Promise<void> {
+    this.views.delete(scope);
+  }
 
   async delete(key: string): Promise<void> {
     this.files.delete(key);
@@ -232,20 +289,6 @@ class MemoryDriver implements ObjectStorageDriver {
     return [...this.files.keys()]
       .filter((key) => key.startsWith(directory))
       .map((key) => key.slice(directory.length));
-  }
-
-  async digest(_key: string): Promise<string> {
-    this.readCalls++;
-    const hash = await mockDigest();
-    return [...new Uint8Array(hash)].map((value) => value.toString(16).padStart(2, "0")).join("");
-  }
-
-  size(key: string): number {
-    return this.files.get(key)?.byteLength ?? 0;
-  }
-
-  uri(key: string): string {
-    return `file:///managed-objects/${key}`;
   }
 }
 

@@ -26,7 +26,7 @@ export const en = {
   dataManagement: {
     title: "Your data",
     privacy:
-      "Your vehicle history and attachments are stored on this device. There is no account, synchronization or analytics. The app does not offer export or restore. Device backups are controlled by your operating system.",
+      "Your vehicle history and attachments are stored only on this device and are encrypted with keys bound to it. There is no account, synchronization or analytics, and the app does not offer export or restore. Encrypted data is excluded from device backups and transfers, so if you lose, reset or replace this device, your data cannot be recovered.",
     confirmTitle: "Erase all data?",
     confirmDescription:
       "This permanently removes your vehicle, history, documents, photos and scheduled reminders from this app. Original files in your gallery and file provider remain unchanged. This cannot be undone.",
@@ -99,7 +99,7 @@ export const en = {
     channelName: "Vehicle reminders",
     insuranceTitle: "Insurance deadline",
     inspectionTitle: "Technical inspection deadline",
-    validUntil: "{{vehicle}} - valid until {{date}}.",
+    validUntil: "Valid until {{date}}.",
   },
   common: {
     save: "Save",
@@ -111,7 +111,18 @@ export const en = {
     errorAction: "Try again",
     errorDescription: "The local database could not be prepared. Your data has not been deleted.",
     errorTitle: "The application cannot start",
+    keysLostAction: "Erase and start over",
+    keysLostConfirmAction: "Erase permanently",
+    keysLostConfirmDescription:
+      "This permanently removes the unreadable vehicle data, documents and photos from this app. Original files in your gallery and file provider remain unchanged. This cannot be undone.",
+    keysLostConfirmTitle: "Erase unreadable data?",
+    keysLostDescription:
+      "The encryption keys for your data are no longer available on this device, for example after a device restore or transfer. The encrypted data cannot be read. Nothing has been deleted.",
+    keysLostTitle: "Your data cannot be decrypted",
     loading: "Preparing data",
+    lockedDescription:
+      "Your data is protected while the device is locked. Unlock it and try again.",
+    lockedTitle: "Unlock your device",
   },
   documents: {
     fullscreenPreview: "View full screen",

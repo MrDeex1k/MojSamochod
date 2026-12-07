@@ -2,6 +2,10 @@ import { render, screen, userEvent } from "@testing-library/react-native";
 
 jest.mock("expo-router", () => ({ Redirect: () => null, useRouter: () => ({}) }));
 
+jest.mock("@/components/providers/database-provider", () => ({
+  ...jest.requireActual("@/components/providers/database-provider"),
+  useReloadDatabase: () => jest.fn(),
+}));
 jest.mock("@/components/providers/application-provider", () => ({
   useApplicationServices: jest.fn(),
 }));
