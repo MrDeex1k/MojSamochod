@@ -1,9 +1,7 @@
 import { nativeTheme } from "@/styles/native-theme";
-import { IconAction } from "./icon-action";
 import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +15,7 @@ import { ScreenFrame } from "@/components/layout/screen-frame";
 import { useAppTranslation } from "@/localization/use-app-translation";
 import { Button } from "./button";
 import { Image } from "./image";
+import { PdfPageControls, PdfTool } from "./pdf-page-controls";
 import { NavigationSurface, useNavigationMaterial } from "./navigation-surface";
 
 type Props = Readonly<{
@@ -54,7 +53,7 @@ export function PdfFullscreen(props: Props) {
             <Text numberOfLines={2} style={styles.title}>
               {props.name}
             </Text>
-            <Tool label={t("documents.closePreview")} symbol="×" onPress={props.onClose} />
+            <PdfTool label={t("documents.closePreview")} symbol="×" onPress={props.onClose} />
           </View>
           <Reader key={props.page} {...props} material={material} />
         </ScreenFrame>
@@ -141,25 +140,15 @@ function Reader({
         )}
       </View>
       <NavigationSurface material={material} style={styles.toolbar}>
+        <PdfPageControls
+          label={count ? pageLabel : t("documents.loading")}
+          previousDisabled={page === 0 || (!ready && !error)}
+          nextDisabled={page + 1 >= count || (!ready && !error)}
+          onPrevious={() => onPage(page - 1)}
+          onNext={() => onPage(page + 1)}
+        />
         <View style={styles.row}>
-          <Tool
-            label={t("documents.previousPage")}
-            symbol="‹"
-            disabled={page === 0 || (!ready && !error)}
-            onPress={() => onPage(page - 1)}
-          />
-          <Text accessibilityLiveRegion="polite" style={styles.counter}>
-            {count ? pageLabel : t("documents.loading")}
-          </Text>
-          <Tool
-            label={t("documents.nextPage")}
-            symbol="›"
-            disabled={page + 1 >= count || (!ready && !error)}
-            onPress={() => onPage(page + 1)}
-          />
-        </View>
-        <View style={styles.row}>
-          <Tool
+          <PdfTool
             label={t("documents.zoomOut")}
             symbol="−"
             disabled={!ready || zoom === 1}
@@ -178,7 +167,7 @@ function Reader({
               {Math.round(zoom * 100)}% · {t("documents.fitPage")}
             </Text>
           </Pressable>
-          <Tool
+          <PdfTool
             label={t("documents.zoomIn")}
             symbol="+"
             disabled={!ready || zoom === 3}
@@ -236,45 +225,6 @@ function useReadingPosition(axis: "x" | "y", viewport: number, pageSize: number)
   };
 }
 
-function Tool({
-  label,
-  symbol,
-  disabled = false,
-  onPress,
-}: Readonly<{ label: string; symbol: string; disabled?: boolean; onPress: () => void }>) {
-  if (Platform.OS === "android") {
-    const icons = {
-      "×": "close",
-      "‹": "previous",
-      "›": "next",
-      "−": "zoom-out",
-      "+": "zoom-in",
-    } as const;
-    return (
-      <IconAction
-        icon={icons[symbol as keyof typeof icons]}
-        label={label}
-        disabled={disabled}
-        onPress={onPress}
-      />
-    );
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={styles.tool}
-    >
-      <Text accessible={false} style={[styles.symbol, disabled && styles.disabled]}>
-        {symbol}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
@@ -289,16 +239,6 @@ const styles = StyleSheet.create({
   error: { color: nativeTheme.danger, fontSize: 16 },
   toolbar: { width: "100%", maxWidth: 520, alignSelf: "center", marginVertical: 8 },
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 8 },
-  tool: { width: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
-  symbol: { color: nativeTheme.accent, fontSize: 30, textAlign: "center" },
-  disabled: { color: nativeTheme.secondary },
-  counter: {
-    flex: 1,
-    color: nativeTheme.primary,
-    fontSize: 15,
-    textAlign: "center",
-    paddingVertical: 8,
-  },
   fit: {
     flex: 1,
     minHeight: 48,

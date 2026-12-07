@@ -6,6 +6,7 @@ import { useAppTranslation } from "@/localization/use-app-translation";
 import { Button } from "./button";
 import { Image } from "./image";
 import { PdfFullscreen } from "./pdf-fullscreen";
+import { PdfPageControls } from "./pdf-page-controls";
 
 export function PdfPreview({ uri, name }: Readonly<{ uri: string; name: string }>) {
   return <PdfPreviewSession key={uri} uri={uri} name={name} />;
@@ -122,33 +123,19 @@ function PdfPreviewSession({ uri, name }: Readonly<{ uri: string; name: string }
             }}
             style={{ width: "100%", aspectRatio }}
           />
-          <Text className="text-body text-secondary">
-            {t("documents.page", { page: page + 1, count: current.count })}
-          </Text>
         </>
       ) : (
         <Text accessibilityLiveRegion="polite" className="text-body text-secondary">
           {t("documents.loading")}
         </Text>
       )}
-      <View className="flex-row gap-content">
-        <View className="flex-1">
-          <Button
-            label={t("documents.previousPage")}
-            variant="secondary"
-            disabled={!current || page === 0}
-            onPress={() => changePage(page - 1)}
-          />
-        </View>
-        <View className="flex-1">
-          <Button
-            label={t("documents.nextPage")}
-            variant="secondary"
-            disabled={!current || page + 1 >= current.count}
-            onPress={() => changePage(page + 1)}
-          />
-        </View>
-      </View>
+      <PdfPageControls
+        label={current ? t("documents.page", { page: page + 1, count: current.count }) : undefined}
+        previousDisabled={!current || page === 0}
+        nextDisabled={!current || page + 1 >= current.count}
+        onPrevious={() => changePage(page - 1)}
+        onNext={() => changePage(page + 1)}
+      />
     </View>
   );
 }
