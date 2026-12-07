@@ -36,6 +36,8 @@ public class LocalVaultModule: Module {
       defer { plaintext.resetBytes(in: 0..<plaintext.count) }
       let key = try VaultKeychain.fileKey()
       let envelope = try VaultFormat.seal(plaintext, key: key, name: target.lastPathComponent)
+      try FileManager.default.createDirectory(at: VaultPaths.vault, withIntermediateDirectories: true)
+      try excludeFromBackup(VaultPaths.vault)
       try VaultPaths.writeAtomically(envelope, to: target, protection: .completeFileProtectionUntilFirstUserAuthentication)
       return ["byteSize": plaintext.count, "sha256": hexDigest(plaintext)]
     }
@@ -58,15 +60,20 @@ public class LocalVaultModule: Module {
 
     AsyncFunction("excludeFromBackup") { (paths: [String]) in
       for path in paths {
-        guard var url = URL(string: path), url.isFileURL,
+        guard let url = URL(string: path), url.isFileURL,
           VaultPaths.isInsideApplicationData(url) else { throw VaultArgumentException() }
         guard FileManager.default.fileExists(atPath: url.path) else { continue }
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try url.setResourceValues(values)
+        try excludeFromBackup(url)
       }
     }
   }
+}
+
+private func excludeFromBackup(_ url: URL) throws {
+  var target = url
+  var values = URLResourceValues()
+  values.isExcludedFromBackup = true
+  try target.setResourceValues(values)
 }
 
 /// Supplies the SQLCipher key to the patched expo-sqlite module through the Objective-C runtime.

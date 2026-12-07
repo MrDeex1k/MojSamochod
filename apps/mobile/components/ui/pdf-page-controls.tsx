@@ -32,7 +32,11 @@ export function PdfTool({
       onPress={onPress}
       style={styles.tool}
     >
-      <Text accessible={false} style={[styles.symbol, disabled && styles.disabled]}>
+      <Text
+        accessible={false}
+        allowFontScaling={false}
+        style={[styles.symbol, disabled && styles.disabled]}
+      >
         {symbol}
       </Text>
     </Pressable>

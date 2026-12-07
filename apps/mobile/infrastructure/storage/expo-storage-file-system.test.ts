@@ -1,4 +1,8 @@
 const moves: { from: string; options: unknown; to: string }[] = [];
+const directoryOperations: { action: string; options?: unknown; uri: string }[] = [];
+let mockDirectoryExists = false;
+let mockFailDirectoryCreate = false;
+let mockFailDirectoryDelete = false;
 
 jest.mock("expo-file-system", () => {
   class Entry {
@@ -7,7 +11,17 @@ jest.mock("expo-file-system", () => {
       this.uri = [typeof root === "string" ? root : root.uri, ...parts].join("/");
     }
     get exists() {
-      return false;
+      return mockDirectoryExists;
+    }
+  }
+  class Directory extends Entry {
+    create(options?: unknown) {
+      directoryOperations.push({ action: "create", options, uri: this.uri });
+      if (mockFailDirectoryCreate) throw new Error("EACCES");
+    }
+    delete() {
+      directoryOperations.push({ action: "delete", uri: this.uri });
+      if (mockFailDirectoryDelete) throw new Error("Unable to delete directory");
     }
   }
   class File extends Entry {
@@ -19,7 +33,7 @@ jest.mock("expo-file-system", () => {
     }
   }
   return {
-    Directory: Entry,
+    Directory,
     File,
     Paths: { cache: { uri: "file:///cache" }, document: { uri: "file:///document" } },
   };
@@ -28,6 +42,14 @@ jest.mock("expo-file-system", () => {
 import { expoStorageFileSystem } from "./expo-storage-file-system";
 
 describe("expoStorageFileSystem", () => {
+  beforeEach(() => {
+    moves.length = 0;
+    directoryOperations.length = 0;
+    mockDirectoryExists = false;
+    mockFailDirectoryCreate = false;
+    mockFailDirectoryDelete = false;
+  });
+
   it("finishes a move before returning, without overwriting the destination", () => {
     expoStorageFileSystem.move(
       "document/SQLite/moje_auto.migrating.db",
@@ -41,6 +63,38 @@ describe("expoStorageFileSystem", () => {
         to: "file:///document/SQLite/moje_auto.encrypted.db",
       },
     ]);
+  });
+
+  it("deletes directories without gating on exists so inaccessible directories fail closed", () => {
+    expoStorageFileSystem.deleteDirectory("document/managed-objects");
+
+    expect(directoryOperations).toEqual([
+      {
+        action: "create",
+        options: { idempotent: true, intermediates: true },
+        uri: "file:///document/managed-objects",
+      },
+      { action: "delete", uri: "file:///document/managed-objects" },
+    ]);
+  });
+
+  it("propagates errors when deleting an inaccessible directory fails", () => {
+    mockFailDirectoryDelete = true;
+    expect(() => expoStorageFileSystem.deleteDirectory("document/managed-objects")).toThrow(
+      "Unable to delete directory",
+    );
+
+    mockFailDirectoryDelete = false;
+    mockFailDirectoryCreate = true;
+    expect(() => expoStorageFileSystem.deleteDirectory("document/managed-objects")).toThrow(
+      "EACCES",
+    );
+
+    mockFailDirectoryCreate = false;
+    mockDirectoryExists = true;
+    expect(() => expoStorageFileSystem.deleteDirectory("document/managed-objects")).toThrow(
+      "Directory still exists after deletion",
+    );
   });
 
   it("rejects paths that leave the application directories", () => {

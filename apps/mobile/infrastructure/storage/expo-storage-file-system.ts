@@ -31,6 +31,14 @@ export const expoStorageFileSystem: StorageFileSystem = {
       if (entry.exists) entry.delete();
     }
   },
+  deleteDirectory(path) {
+    const folder = directory(path);
+    // Expo's `Directory.exists` returns false for inaccessible paths, so do not gate
+    // directory deletion on `exists`; create idempotently and delete so access errors fail.
+    folder.create({ idempotent: true, intermediates: true });
+    folder.delete();
+    if (folder.exists) throw new Error("Directory still exists after deletion");
+  },
   exists(path) {
     return file(path).exists || directory(path).exists;
   },

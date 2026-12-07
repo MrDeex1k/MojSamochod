@@ -42,6 +42,8 @@ export function localStorageFailureKind(error: unknown): LocalStorageFailureKind
 /** Paths are relative to a root: `document/...` or `cache/...`. */
 export interface StorageFileSystem {
   delete(path: string): void;
+  /** Removes a directory and its contents, throwing when absence cannot be confirmed. */
+  deleteDirectory(path: string): void;
   exists(path: string): boolean;
   /** Names of the entries of a directory, or an empty list when it is missing. */
   list(path: string): readonly string[];
@@ -104,11 +106,11 @@ export async function openEncryptedStorage<Connection extends SqliteConnection>(
 /** Records the user's request to erase everything; startup completes it before opening data. */
 export function requestErase(files: StorageFileSystem): void {
   const marker = `document/${eraseMarkerName}`;
-  if (files.exists(marker)) return;
-  // A stale keys checkpoint from an interrupted finish would otherwise skip the wipe.
+  // Invalidate any prior keys checkpoint even when the marker already exists, so an explicit
+  // recovery erase can wipe a store whose key became unavailable before finish completed.
   const keys = `document/${eraseCheckpointName(eraseKeysStage)}`;
   if (files.exists(keys)) files.delete(keys);
-  files.touch(marker);
+  if (!files.exists(marker)) files.touch(marker);
 }
 
 function resolveVault(dependencies: StorageBootstrapDependencies): LocalVaultNativeModule {
@@ -128,15 +130,19 @@ async function completePendingWipe(
   const checkpoint = `document/${eraseCheckpointName(eraseKeysStage)}`;
   if (files.exists(checkpoint)) return;
 
-  for (const name of [legacyDatabaseName, encryptedDatabaseName, migratingDatabaseName])
-    deleteDatabaseFiles(files, name);
-  for (const directory of [
-    `document/${vaultDirectoryName}`,
-    `document/${legacyObjectDirectoryName}`,
-    `cache/${vaultViewDirectoryName}`,
-    `cache/${documentPreviewDirectoryName}`,
-  ])
-    if (files.exists(directory)) files.delete(directory);
+  try {
+    for (const name of [legacyDatabaseName, encryptedDatabaseName, migratingDatabaseName])
+      deleteDatabaseFiles(files, name);
+    for (const directory of [
+      `document/${vaultDirectoryName}`,
+      `document/${legacyObjectDirectoryName}`,
+      `cache/${vaultViewDirectoryName}`,
+      `cache/${documentPreviewDirectoryName}`,
+    ])
+      files.deleteDirectory(directory);
+  } catch (error) {
+    throw asStorageError(error);
+  }
   // Keys go last: until they are deleted, a repeated wipe can still finish every earlier step.
   await guard(() => vault.deleteKeys());
   files.touch(checkpoint);
@@ -314,36 +320,86 @@ async function isEmptyEncryptedDatabase(
   }
 }
 
-type Snapshot = Readonly<{ counts: Readonly<Record<string, number>>; userVersion: number }>;
+type SchemaObject = Readonly<{
+  name: string;
+  sql: string | null;
+  tbl_name: string;
+  type: string;
+}>;
+
+type Snapshot = Readonly<{
+  schema: readonly SchemaObject[];
+  tables: Readonly<Record<string, readonly string[]>>;
+  userVersion: number;
+}>;
 
 async function snapshot(connection: SqliteConnection, schema: "main"): Promise<Snapshot> {
   const integrity = await connection.getFirstAsync<{ integrity_check: string }>(
     `PRAGMA ${schema}.integrity_check`,
   );
   if (integrity?.integrity_check !== "ok") throw new LocalStorageError("unavailable");
-  const tables = await connection.getAllAsync<{ name: string }>(
-    `SELECT name FROM ${schema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+  const objects = await connection.getAllAsync<SchemaObject>(
+    `SELECT type, name, tbl_name, sql FROM ${schema}.sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name, tbl_name, COALESCE(sql, '')`,
   );
-  const counts: Record<string, number> = {};
-  for (const { name } of tables) {
-    const row = await connection.getFirstAsync<{ count: number }>(
-      `SELECT count(*) AS count FROM ${schema}.${sqlIdentifier(name)}`,
+  const tables: Record<string, readonly string[]> = {};
+  for (const object of objects) {
+    if (object.type !== "table") continue;
+    const columns = await connection.getAllAsync<{ name: string }>(
+      `PRAGMA ${schema}.table_info(${sqlString(object.name)})`,
     );
-    counts[name] = Number(row?.count ?? -1);
+    if (columns.length === 0) throw new LocalStorageError("unavailable");
+    const projections = columns
+      .map(
+        ({ name }, index) =>
+          `typeof(${sqlIdentifier(name)}) AS ${sqlIdentifier(`t${index}`)}, hex(CAST(${sqlIdentifier(name)} AS BLOB)) AS ${sqlIdentifier(`v${index}`)}`,
+      )
+      .join(", ");
+    const rows = await connection.getAllAsync<Record<string, string | null>>(
+      `SELECT ${projections} FROM ${schema}.${sqlIdentifier(object.name)}`,
+    );
+    tables[object.name] = rows
+      .map((row) =>
+        columns.map((_, index) => `${row[`t${index}`] ?? ""}:${row[`v${index}`] ?? ""}`).join(","),
+      )
+      .sort(compareCodeUnits);
   }
   const version = await connection.getFirstAsync<{ user_version: number }>(
     `PRAGMA ${schema}.user_version`,
   );
-  return { counts, userVersion: Number(version?.user_version ?? 0) };
+  return { schema: objects, tables, userVersion: Number(version?.user_version ?? 0) };
 }
 
 function sameSnapshot(expected: Snapshot, actual: Snapshot): boolean {
-  const names = Object.keys(expected.counts);
+  const names = Object.keys(expected.tables);
   return (
     expected.userVersion === actual.userVersion &&
-    names.length === Object.keys(actual.counts).length &&
-    names.every((name) => actual.counts[name] === expected.counts[name])
+    expected.schema.length === actual.schema.length &&
+    expected.schema.every((left, index) => {
+      const right = actual.schema[index];
+      return (
+        right !== undefined &&
+        left.type === right.type &&
+        left.name === right.name &&
+        left.tbl_name === right.tbl_name &&
+        left.sql === right.sql
+      );
+    }) &&
+    names.length === Object.keys(actual.tables).length &&
+    names.every((name) => {
+      const left = expected.tables[name];
+      const right = actual.tables[name];
+      return (
+        left !== undefined &&
+        right !== undefined &&
+        left.length === right.length &&
+        left.every((row, index) => row === right[index])
+      );
+    })
   );
+}
+
+function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 /** Fails closed unless SQLCipher is linked and the key decrypts the database. */

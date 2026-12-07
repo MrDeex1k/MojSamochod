@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
 
 import {
   maximumDocumentBytes,
@@ -188,10 +189,12 @@ export class ExpoFileSystemDriver implements ObjectStorageDriver {
   private readonly root = new Directory(Paths.document, vaultDirectoryName);
   private readonly views = new Directory(Paths.cache, vaultViewDirectoryName);
 
-  private ensureDirectories(): void {
+  private async ensureDirectories(): Promise<void> {
     this.root.create({ idempotent: true, intermediates: true });
     new Directory(this.root, "staging").create({ idempotent: true, intermediates: true });
     new Directory(this.root, "objects").create({ idempotent: true, intermediates: true });
+    // Exclude the vault directory before writing any object, including on first creation and after erase.
+    if (Platform.OS === "ios") await localVault().excludeFromBackup([this.root.uri]);
   }
 
   async importFrom(
@@ -199,7 +202,7 @@ export class ExpoFileSystemDriver implements ObjectStorageDriver {
     key: string,
     maximumBytes: number,
   ): Promise<ObjectDigest | null> {
-    this.ensureDirectories();
+    await this.ensureDirectories();
     return localVault().importFile(sourceUri, this.file(key).uri, maximumBytes);
   }
 
@@ -229,7 +232,6 @@ export class ExpoFileSystemDriver implements ObjectStorageDriver {
   }
 
   list(prefix: string): readonly string[] {
-    this.ensureDirectories();
     const directory = new Directory(this.root, prefix);
     return directory.exists
       ? directory

@@ -129,7 +129,13 @@ internal object VaultKeys {
   }
 
   fun deleteAll(context: Context) = synchronized(lock) {
-    VaultKeyKind.entries.forEach { file(context, it).delete() }
+    VaultKeyKind.entries.forEach { kind ->
+      val target = file(context, kind)
+      if (target.exists() && !target.delete()) {
+        throw IllegalStateException("Could not delete vault key file")
+      }
+      check(!target.exists()) { "Could not delete vault key file" }
+    }
     directory(context).deleteRecursively()
     val store = keyStore()
     if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)

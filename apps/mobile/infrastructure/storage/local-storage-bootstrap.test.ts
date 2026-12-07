@@ -1,3 +1,6 @@
+/** @jest-environment node */
+import { DatabaseSync } from "node:sqlite";
+
 import type { LocalVaultNativeModule, VaultKeyKind } from "./local-vault";
 import {
   LocalStorageError,
@@ -8,22 +11,38 @@ import {
   type StorageFileSystem,
 } from "./local-storage-bootstrap";
 
-// Synthetic fixtures only: table counts stand in for user records and keys are opaque labels.
+type FakeSchemaObject = Readonly<{
+  name: string;
+  sql: string | null;
+  tbl_name: string;
+  type: string;
+}>;
+
+type FakeRow = Readonly<Record<string, number | string | null>>;
+
+// Synthetic fixtures only: rows and schema stand in for user records and keys are opaque labels.
 type FakeDatabase = {
   corrupt?: boolean;
   key: string | null;
-  tables: Record<string, number>;
+  schema?: FakeSchemaObject[];
+  tables: Record<string, FakeRow[]>;
   userVersion: number;
 };
 
 class MemoryFileSystem implements StorageFileSystem {
   readonly entries = new Map<string, unknown>();
+  readonly inaccessibleDirectories = new Set<string>();
 
   delete(path: string) {
     for (const key of this.entries.keys())
       if (key === path || key.startsWith(`${path}/`)) this.entries.delete(key);
   }
+  deleteDirectory(path: string) {
+    if (this.inaccessibleDirectories.has(path)) throw new Error("Directory is inaccessible");
+    this.delete(path);
+  }
   exists(path: string) {
+    if (this.inaccessibleDirectories.has(path)) return false;
     return [...this.entries.keys()].some((key) => key === path || key.startsWith(`${path}/`));
   }
   list(path: string) {
@@ -147,8 +166,28 @@ class Harness {
         else if (source.startsWith("PRAGMA main.user_version"))
           readable().userVersion = Number(source.split("=")[1]);
       },
-      getAllAsync: async <T>() =>
-        Object.keys(readable().tables).map((table) => ({ name: table })) as T[],
+      getAllAsync: async <T>(source: string) => {
+        const database = readable();
+        if (source.includes("sqlite_master")) {
+          const schema = database.schema ?? defaultSchema(database.tables);
+          return [...schema].sort(compareSchemaObjects) as T[];
+        }
+        const tableInfoMatch = /PRAGMA main\.table_info\('([^']+)'\)/.exec(source);
+        if (tableInfoMatch) {
+          const tableName = tableInfoMatch[1]!.replaceAll("''", "'");
+          const firstRow = database.tables[tableName]?.[0];
+          const columns = firstRow ? Object.keys(firstRow) : ["id"];
+          return columns.map((name) => ({ name })) as T[];
+        }
+        const fromMatch = /FROM main\."([^"]+)"/.exec(source);
+        if (fromMatch) {
+          const tableName = fromMatch[1]!.replaceAll('""', '"');
+          const rows = database.tables[tableName] ?? [];
+          const columns = rows[0] ? Object.keys(rows[0]) : ["id"];
+          return rows.map((row) => encodeFakeRow(row, columns)) as T[];
+        }
+        return [] as T[];
+      },
       getFirstAsync: async <T>(source: string) => {
         if (source === "PRAGMA cipher_version")
           return (this.cipherVersion ? { cipher_version: this.cipherVersion } : null) as T;
@@ -162,14 +201,19 @@ class Harness {
         if (source.includes("user_version")) return { user_version: database.userVersion } as T;
         if (source.startsWith("SELECT sqlcipher_export")) {
           if (this.failExport) throw this.failExport;
-          database.tables = { ...attached!.tables };
-          if (this.dropRowOnExport) database.tables.vehicles = (database.tables.vehicles ?? 1) - 1;
+          database.schema = attached!.schema ? [...attached!.schema] : undefined;
+          database.tables = cloneTables(attached!.tables);
+          if (this.dropRowOnExport && database.tables.vehicles)
+            database.tables.vehicles = database.tables.vehicles.slice(1);
           return null;
         }
-        if (source.includes("sqlite_master"))
-          return { count: Object.keys(database.tables).length } as T;
-        const table = /"(.+)"/.exec(source)?.[1];
-        return (table ? { count: database.tables[table] } : { count: 0 }) as T;
+        if (source.includes("sqlite_master")) {
+          const count = database.schema
+            ? database.schema.length
+            : Object.keys(database.tables).length;
+          return { count } as T;
+        }
+        return { count: 0 } as T;
       },
     };
   }
@@ -182,9 +226,63 @@ function digest(value: Uint8Array): string {
     .padEnd(64, "0");
 }
 
+function defaultSchema(tables: Record<string, FakeRow[]>): FakeSchemaObject[] {
+  return Object.keys(tables)
+    .sort()
+    .map((name) => ({
+      name,
+      sql: `CREATE TABLE "${name}" (id TEXT)`,
+      tbl_name: name,
+      type: "table",
+    }));
+}
+
+function compareSchemaObjects(left: FakeSchemaObject, right: FakeSchemaObject): number {
+  for (const field of ["type", "name", "tbl_name", "sql"] as const) {
+    const a = left[field] ?? "";
+    const b = right[field] ?? "";
+    if (a !== b) return a < b ? -1 : 1;
+  }
+  return 0;
+}
+
+function cloneTables(tables: Record<string, FakeRow[]>): Record<string, FakeRow[]> {
+  return Object.fromEntries(
+    Object.entries(tables).map(([name, rows]) => [name, rows.map((row) => ({ ...row }))]),
+  );
+}
+
+function encodeFakeRow(row: FakeRow, columns: readonly string[]): Record<string, string | null> {
+  const encoded: Record<string, string | null> = {};
+  columns.forEach((column, index) => {
+    const value = row[column] ?? null;
+    if (value === null) {
+      encoded[`t${index}`] = "null";
+      encoded[`v${index}`] = null;
+    } else if (typeof value === "number") {
+      encoded[`t${index}`] = Number.isInteger(value) ? "integer" : "real";
+      encoded[`v${index}`] = Buffer.from(String(value), "utf8").toString("hex").toUpperCase();
+    } else {
+      encoded[`t${index}`] = "text";
+      encoded[`v${index}`] = Buffer.from(value, "utf8").toString("hex").toUpperCase();
+    }
+  });
+  return encoded;
+}
+
 const legacyDatabase = (): FakeDatabase => ({
   key: null,
-  tables: { __drizzle_migrations: 4, vehicles: 1, vehicle_documents: 2 },
+  tables: {
+    __drizzle_migrations: [
+      { id: 1, hash: "m1" },
+      { id: 2, hash: "m2" },
+    ],
+    vehicle_documents: [
+      { id: "doc-1", name: "Policy" },
+      { id: "doc-2", name: "Invoice" },
+    ],
+    vehicles: [{ id: "veh-1", make: "Volvo", model: "V60" }],
+  },
   userVersion: 0,
 });
 
@@ -289,14 +387,14 @@ describe("openEncryptedStorage", () => {
     expect(harness.database("moje_auto.encrypted.db")).toBe(published);
   });
 
-  it("keeps both databases when the published copy does not match the legacy source", async () => {
+  it("keeps both databases when the published copy has a different row count", async () => {
     const harness = new Harness();
     await harness.vault.createKeys(["database", "files"]);
     harness.addDatabase("moje_auto.db", legacyDatabase());
     const published = {
       ...legacyDatabase(),
       key: harness.keys.database!,
-      tables: { __drizzle_migrations: 4, vehicles: 0, vehicle_documents: 2 },
+      tables: { ...legacyDatabase().tables, vehicles: [] },
     };
     harness.addDatabase("moje_auto.encrypted.db", published);
 
@@ -304,6 +402,73 @@ describe("openEncryptedStorage", () => {
 
     expect(harness.database("moje_auto.db")).toEqual(legacyDatabase());
     expect(harness.database("moje_auto.encrypted.db")).toBe(published);
+  });
+
+  it("keeps both databases when the published copy alters a field value with identical counts", async () => {
+    const harness = new Harness();
+    await harness.vault.createKeys(["database", "files"]);
+    harness.addDatabase("moje_auto.db", legacyDatabase());
+    const published = {
+      ...legacyDatabase(),
+      key: harness.keys.database!,
+      tables: {
+        ...legacyDatabase().tables,
+        vehicles: [{ id: "veh-1", make: "Volvo", model: "XC60" }],
+      },
+    };
+    harness.addDatabase("moje_auto.encrypted.db", published);
+
+    await expectFailure(harness, "unavailable");
+
+    expect(harness.database("moje_auto.db")).toEqual(legacyDatabase());
+    expect(harness.database("moje_auto.encrypted.db")).toBe(published);
+  });
+
+  it("keeps both databases when the published copy schema differs from the legacy source", async () => {
+    const harness = new Harness();
+    await harness.vault.createKeys(["database", "files"]);
+    const source = {
+      ...legacyDatabase(),
+      schema: [
+        ...defaultSchema(legacyDatabase().tables),
+        {
+          name: "vehicles_make_index",
+          sql: 'CREATE INDEX "vehicles_make_index" ON "vehicles" ("make")',
+          tbl_name: "vehicles",
+          type: "index",
+        },
+      ],
+    };
+    harness.addDatabase("moje_auto.db", source);
+    const published = {
+      ...legacyDatabase(),
+      key: harness.keys.database!,
+      schema: defaultSchema(legacyDatabase().tables),
+    };
+    harness.addDatabase("moje_auto.encrypted.db", published);
+
+    await expectFailure(harness, "unavailable");
+
+    expect(harness.database("moje_auto.db")).toEqual(source);
+    expect(harness.database("moje_auto.encrypted.db")).toBe(published);
+  });
+
+  it("accepts a published copy whose rows match in a different order", async () => {
+    const harness = new Harness();
+    await harness.vault.createKeys(["database", "files"]);
+    harness.addDatabase("moje_auto.db", legacyDatabase());
+    harness.addDatabase("moje_auto.encrypted.db", {
+      ...legacyDatabase(),
+      key: harness.keys.database!,
+      tables: {
+        ...legacyDatabase().tables,
+        vehicle_documents: [...legacyDatabase().tables.vehicle_documents!].reverse(),
+      },
+    });
+
+    await openEncryptedStorage(harness.dependencies());
+
+    expect(harness.files.exists("document/SQLite/moje_auto.db")).toBe(false);
   });
 
   it("fails closed with stock SQLite without creating or keeping plaintext copies", async () => {
@@ -450,12 +615,50 @@ describe("openEncryptedStorage", () => {
     requestErase(harness.files);
     await openEncryptedStorage(harness.dependencies());
     const freshKey = harness.keys.database;
-    harness.database("moje_auto.encrypted.db")!.tables = { vehicles: 1 };
+    harness.database("moje_auto.encrypted.db")!.tables = {
+      vehicles: [{ id: "veh-1", make: "Volvo", model: "V60" }],
+    };
 
     await openEncryptedStorage(harness.dependencies());
 
     expect(harness.keys.database).toBe(freshKey);
-    expect(harness.database("moje_auto.encrypted.db")?.tables).toEqual({ vehicles: 1 });
+    expect(harness.database("moje_auto.encrypted.db")?.tables).toEqual({
+      vehicles: [{ id: "veh-1", make: "Volvo", model: "V60" }],
+    });
+  });
+
+  it("allows an explicit recovery erase to retry when keys are lost before finish clears the marker", async () => {
+    const harness = new Harness();
+    requestErase(harness.files);
+    await openEncryptedStorage(harness.dependencies());
+    const previousKey = harness.keys.database;
+    // Simulate a crash before finish removed the marker/checkpoint, followed by losing the fresh key.
+    harness.keys.database = undefined;
+    await expectFailure(harness, "keys-lost");
+
+    requestErase(harness.files);
+    expect(harness.files.exists("document/erase-data-completed-keys")).toBe(false);
+    expect(harness.files.exists("document/erase-data-pending")).toBe(true);
+
+    await openEncryptedStorage(harness.dependencies());
+
+    expect(harness.keys.database).toBeDefined();
+    expect(harness.keys.database).not.toBe(previousKey);
+    expect(harness.files.exists("document/erase-data-completed-keys")).toBe(true);
+  });
+
+  it("aborts a pending wipe without deleting keys or recording the checkpoint when managed-objects is inaccessible", async () => {
+    const harness = new Harness();
+    await harness.vault.createKeys(["database", "files"]);
+    const previousKey = harness.keys.database;
+    harness.files.inaccessibleDirectories.add("document/managed-objects");
+    requestErase(harness.files);
+
+    await expectFailure(harness, "unavailable");
+
+    expect(harness.keys.database).toBe(previousKey);
+    expect(harness.files.exists("document/erase-data-completed-keys")).toBe(false);
+    expect(harness.files.exists("document/erase-data-pending")).toBe(true);
   });
 
   it("fails closed when the platform has no encrypted storage", async () => {
@@ -468,5 +671,77 @@ describe("openEncryptedStorage", () => {
     });
     await expect(result).rejects.toMatchObject({ kind: "unavailable" });
     expect(harness.files.entries.size).toBe(0);
+  });
+});
+
+describe("openEncryptedStorage with real SQLite snapshot queries", () => {
+  function sqliteConnection(database: DatabaseSync, path: string): SqliteConnection {
+    return {
+      closeAsync: async () => undefined,
+      databasePath: path,
+      execAsync: async (source) => {
+        database.exec(source);
+      },
+      getAllAsync: async <T>(source: string) => database.prepare(source).all() as T[],
+      getFirstAsync: async <T>(source: string) => {
+        if (source === "PRAGMA cipher_version") return { cipher_version: "4.17.0 community" } as T;
+        return (database.prepare(source).get() ?? null) as T | null;
+      },
+    };
+  }
+
+  function populate(database: DatabaseSync, model: string, includeIndex = true) {
+    database.exec(`
+      CREATE TABLE vehicles (id TEXT PRIMARY KEY, model TEXT, notes TEXT, mileage INTEGER, ratio REAL, raw BLOB);
+      ${includeIndex ? "CREATE INDEX vehicles_model_idx ON vehicles (model);" : ""}
+    `);
+    database
+      .prepare("INSERT INTO vehicles VALUES (?, ?, ?, ?, ?, ?)")
+      .run("v1", model, null, 120000, 6.5, new Uint8Array([0, 1, 255]));
+    database
+      .prepare("INSERT INTO vehicles VALUES (?, ?, ?, ?, ?, ?)")
+      .run("v2", "V90", "", 0, 0.0, new Uint8Array());
+  }
+
+  it("rejects a published copy with altered cell values or schema and accepts an exact match", async () => {
+    const legacy = new DatabaseSync(":memory:");
+    const modified = new DatabaseSync(":memory:");
+    const matching = new DatabaseSync(":memory:");
+    try {
+      populate(legacy, "V60");
+      populate(modified, "XC60");
+      populate(matching, "V60");
+
+      const runWith = async (encryptedDb: DatabaseSync) => {
+        const files = new MemoryFileSystem();
+        files.touch("document/SQLite/moje_auto.db");
+        files.touch("document/SQLite/moje_auto.encrypted.db");
+        const vault: LocalVaultNativeModule = {
+          createKeys: async () => undefined,
+          decryptFile: async () => true,
+          deleteKeys: async () => undefined,
+          excludeFromBackup: async () => undefined,
+          importFile: async () => null,
+          inspectFile: async () => null,
+          keyState: async () => ({ database: "present", files: "present" }),
+        };
+        await openEncryptedStorage({
+          files,
+          openDatabase: async (name) =>
+            sqliteConnection(name === "moje_auto.db" ? legacy : encryptedDb, `/mem/${name}`),
+          platform: "android",
+          vault: () => vault,
+        });
+        return files;
+      };
+
+      await expect(runWith(modified)).rejects.toMatchObject({ kind: "unavailable" });
+      const filesAfterMatch = await runWith(matching);
+      expect(filesAfterMatch.exists("document/SQLite/moje_auto.db")).toBe(false);
+    } finally {
+      legacy.close();
+      modified.close();
+      matching.close();
+    }
   });
 });
