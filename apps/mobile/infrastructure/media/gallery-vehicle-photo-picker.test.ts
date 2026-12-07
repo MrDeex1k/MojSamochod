@@ -1,9 +1,21 @@
 let mockOwner: string | undefined;
 const mockPendingResult = jest.fn();
+const mockDeletedCopies: string[] = [];
 jest.mock("expo-file-system", () => ({
   Paths: { cache: "file:///cache" },
+  Directory: class {
+    uri: string;
+    constructor(...parts: string[]) {
+      this.uri = parts.join("/") + "/";
+    }
+  },
   File: class {
+    uri: string;
+    constructor(...parts: string[]) {
+      this.uri = parts.join("/");
+    }
     get exists() {
+      if (this.uri.startsWith("file:///cache/ImagePicker/")) return true;
       return mockOwner !== undefined;
     }
     modificationTime = null;
@@ -14,7 +26,8 @@ jest.mock("expo-file-system", () => ({
       return mockOwner;
     }
     delete() {
-      mockOwner = undefined;
+      if (this.uri.startsWith("file:///cache/ImagePicker/")) mockDeletedCopies.push(this.uri);
+      else mockOwner = undefined;
     }
   },
 }));
@@ -43,6 +56,7 @@ describe("GalleryVehiclePhotoPicker", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockOwner = undefined;
+    mockDeletedCopies.length = 0;
     mockPendingResult.mockResolvedValue(null);
     mockRequestPermission.mockResolvedValue({ granted: true });
     mockManipulate.mockResolvedValue({ uri: "file:///processed.jpg" });
@@ -101,6 +115,15 @@ describe("GalleryVehiclePhotoPicker", () => {
       ],
       { compress: 0.85, format: "jpeg" },
     );
+  });
+
+  it("removes the picker's cache copy once the processed photo exists", async () => {
+    mockLaunchImageLibrary.mockResolvedValue({
+      assets: [{ height: 100, uri: "file:///cache/ImagePicker/edited.jpg", width: 100 }],
+      canceled: false,
+    });
+    await new GalleryVehiclePhotoPicker().select("setup");
+    expect(mockDeletedCopies).toEqual(["file:///cache/ImagePicker/edited.jpg"]);
   });
 
   it("returns cancelled without processing an image", async () => {

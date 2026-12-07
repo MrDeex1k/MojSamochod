@@ -192,3 +192,25 @@ it("can skip forward from a failed page in fullscreen", async () => {
   expect(await modal.findByLabelText(/Page 2 of 2.*PDF page 2/i)).toBeOnTheScreen();
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("pages inline with one row of icon controls that keep full localized names", async () => {
+  await render(<PdfPreview uri="file:///document.pdf" name="Invoice" />);
+  const counter = await screen.findByText("Page 1 of 2");
+  const previous = screen.getByRole("button", { name: "Previous page" });
+  const next = screen.getByRole("button", { name: "Next page" });
+  expect(screen.queryByText("Previous page")).toBeNull();
+  expect(previous).toBeDisabled();
+  expect(next).toBeEnabled();
+  expect(counter).toBeOnTheScreen();
+  expect(
+    within(previous).getByText("‹", { includeHiddenElements: true }).props.allowFontScaling,
+  ).toBe(false);
+  expect(within(next).getByText("›", { includeHiddenElements: true }).props.allowFontScaling).toBe(
+    false,
+  );
+  expect(counter.props.allowFontScaling).not.toBe(false);
+  await userEvent.press(next);
+  await screen.findByText("Page 2 of 2");
+  expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+});

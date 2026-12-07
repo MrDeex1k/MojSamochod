@@ -67,13 +67,18 @@ export function DocumentDetail({
             file: result.ok ? result.value : null,
             failed: !result.ok && result.error.kind !== "not-found",
           });
+        } else {
+          void documents.releaseFile(document);
         }
       })
       .catch(() => {
         if (active) setResolved({ reference: document.fileReference, file: null, failed: true });
+        else void documents.releaseFile(document);
       });
     return () => {
       active = false;
+      // The decrypted view exists only while this document is displayed.
+      void documents.releaseFile(document);
     };
   }, [document, documents, attempt]);
 

@@ -12,6 +12,7 @@ import { hasFuelConfiguration } from "@/domain/vehicle/vehicle";
 import { AdaptiveWorkspace } from "@/components/layout/adaptive-workspace";
 import { Screen } from "@/components/layout/screen";
 import { useApplicationServices } from "@/components/providers/application-provider";
+import { useReloadDatabase } from "@/components/providers/database-provider";
 import { ErrorState } from "@/components/states/error-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ function DataManagementScreen() {
   const { eraseData } = useApplicationServices();
   const router = useRouter();
   const finish = useFinishNativeForm();
+  const reloadDatabase = useReloadDatabase();
   return (
     <DataManagement
       eraseData={eraseData}
@@ -50,6 +52,8 @@ function DataManagementScreen() {
       onErased={() => {
         finish?.();
         router.replace("/");
+        // Reopening storage removes the emptied database files and rotates the vault keys.
+        reloadDatabase();
       }}
     />
   );

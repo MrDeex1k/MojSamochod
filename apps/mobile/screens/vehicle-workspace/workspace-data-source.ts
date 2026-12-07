@@ -1,6 +1,6 @@
 import type { DocumentCursor } from "@/application/repositories/vehicle-document-repository";
 import type { HistoryEntry } from "@/domain/history/history-entry";
-import type { HistoryEntryId } from "@/domain/shared/identifiers";
+import type { HistoryEntryId, ManagedFileId } from "@/domain/shared/identifiers";
 import type {
   HistoryCursor,
   HistoryEntryReference,
@@ -30,8 +30,28 @@ export class WorkspaceDataSource {
   private data: WorkspaceData | null = null;
   private readonly loaded = new Set<string>();
   private readonly pendingPages = new Map<WorkspaceSection, Promise<void>>();
+  /** The managed photo whose decrypted view is currently referenced by workspace data. */
+  private photoView: ManagedFileId | null = null;
 
   constructor(private readonly services: ApplicationServices) {}
+
+  /** Releases decrypted views. A later load materializes the current photo again. */
+  dispose() {
+    this.tail = this.tail.then(async () => {
+      this.loaded.delete("vehicle");
+      const photoView = this.photoView;
+      this.photoView = null;
+      if (photoView) await this.releasePhotoView(photoView);
+    });
+  }
+
+  private async releasePhotoView(id: ManagedFileId) {
+    try {
+      await this.services.managedFiles.releaseView(id);
+    } catch {
+      // Remaining views are removed at the next start or shutdown.
+    }
+  }
 
   /** Queues invalidation after pending reads so their completion cannot restore stale cache flags. */
   invalidate(section: WorkspaceSection, attachmentIds?: readonly HistoryEntryId[]) {
@@ -210,6 +230,10 @@ export class WorkspaceDataSource {
           ? await this.services.managedFiles.getReadyUri(vehicle.photoReference)
           : null;
         this.data = { ...this.data, photoUri: photo?.ok ? photo.value : null };
+        const previousPhotoView = this.photoView;
+        this.photoView = vehicle.photoReference ?? null;
+        if (previousPhotoView && previousPhotoView !== this.photoView)
+          void this.releasePhotoView(previousPhotoView);
         this.loaded.add("vehicle");
       }
       if (!this.data) return { status: "missing" };

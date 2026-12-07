@@ -1,5 +1,5 @@
-import { documentImport } from "@/modules/document-preview/src/DocumentImportModule";
 import { Directory, File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
 
 import {
   maximumDocumentBytes,
@@ -20,18 +20,29 @@ import {
 } from "@/domain/files/managed-file";
 import type { ManagedFileId } from "@/domain/shared/identifiers";
 
+import { localVault } from "./local-vault";
+import {
+  documentPreviewDirectoryName,
+  vaultDirectoryName,
+  vaultViewDirectoryName,
+} from "./storage-layout";
+
 export { maximumDocumentBytes, maximumVehiclePhotoBytes };
 
+export type ObjectDigest = Readonly<{ byteSize: number; sha256: string }>;
+
 export interface ObjectStorageDriver {
-  copyFrom(sourceUri: string, key: string, maximumBytes: number): Promise<boolean>;
-  copyTo(key: string, destinationUri: string): Promise<void>;
+  /** Encrypts a bounded source into a key. Returns null for empty or oversized sources. */
+  importFrom(sourceUri: string, key: string, maximumBytes: number): Promise<ObjectDigest | null>;
+  /** Authenticates an object and returns its plaintext metadata, or null when it was modified. */
+  inspect(key: string): Promise<ObjectDigest | null>;
+  /** Writes an authenticated plaintext view and returns its URI, or null when authentication fails. */
+  materialize(key: string, scope: string): Promise<string | null>;
+  releaseView(scope: string): Promise<void>;
   delete(key: string): Promise<void>;
   exists(key: string): boolean;
   list(prefix: string): readonly string[];
   move(fromKey: string, toKey: string): Promise<void>;
-  digest(key: string): Promise<string>;
-  size(key: string): number;
-  uri(key: string): string;
 }
 
 export class LocalObjectStorage implements ObjectStorage {
@@ -47,14 +58,18 @@ export class LocalObjectStorage implements ObjectStorage {
     const stagingKey = `staging/${input.managedFileId}.${input.extension}` as StagedObjectKey;
 
     try {
-      const copied = await this.driver.copyFrom(input.sourceUri, stagingKey, input.maximumBytes);
-      const length = copied ? this.driver.size(stagingKey) : 0;
-      if (length <= 0 || length > input.maximumBytes) {
+      const imported = await this.driver.importFrom(
+        input.sourceUri,
+        stagingKey,
+        input.maximumBytes,
+      );
+      const length = imported?.byteSize ?? 0;
+      if (!imported || length <= 0 || length > input.maximumBytes) {
         if (this.driver.exists(stagingKey)) await this.driver.delete(stagingKey);
         return objectStorageFailure("invalid-source", operation);
       }
       const size = byteSize(length);
-      const hash = sha256Digest(await this.driver.digest(stagingKey));
+      const hash = sha256Digest(imported.sha256);
       if (!size.ok || !hash.ok) {
         await this.driver.delete(stagingKey);
         return objectStorageFailure("integrity-failure", operation);
@@ -109,10 +124,8 @@ export class LocalObjectStorage implements ObjectStorage {
   }
 
   private async matches(key: string, expected: StagedObject): Promise<boolean> {
-    return (
-      this.driver.size(key) === expected.byteSize &&
-      (await this.driver.digest(key)) === expected.sha256
-    );
+    const actual = await this.driver.inspect(key);
+    return actual?.byteSize === expected.byteSize && actual.sha256 === expected.sha256;
   }
 
   async discard(stagingKey: StagedObjectKey): Promise<ObjectStorageResult<void>> {
@@ -136,27 +149,28 @@ export class LocalObjectStorage implements ObjectStorage {
     return this.remove(storageKey, "objectStorage.delete");
   }
 
-  getUri(storageKey: Parameters<ObjectStorage["getUri"]>[0]): ObjectStorageResult<string> {
+  async openView(
+    storageKey: Parameters<ObjectStorage["openView"]>[0],
+    scope: string,
+  ): Promise<ObjectStorageResult<string>> {
+    const operation = "objectStorage.openView";
     try {
-      return this.driver.exists(storageKey)
-        ? objectStorageSuccess(this.driver.uri(storageKey))
-        : objectStorageFailure("not-found", "objectStorage.getUri");
+      if (!viewScopePattern.test(scope))
+        return objectStorageFailure("integrity-failure", operation);
+      if (!this.driver.exists(storageKey)) return objectStorageFailure("not-found", operation);
+      const uri = await this.driver.materialize(storageKey, scope);
+      return uri ? objectStorageSuccess(uri) : objectStorageFailure("integrity-failure", operation);
     } catch (error) {
-      return objectStorageFailure("unavailable", "objectStorage.getUri", error);
+      return objectStorageFailure("unavailable", operation, error);
     }
   }
 
-  async copyTo(
-    storageKey: Parameters<ObjectStorage["copyTo"]>[0],
-    destinationUri: string,
-  ): Promise<ObjectStorageResult<void>> {
-    const operation = "objectStorage.copyTo";
+  async releaseView(scope: string): Promise<void> {
+    if (!viewScopePattern.test(scope)) return;
     try {
-      if (!this.driver.exists(storageKey)) return objectStorageFailure("not-found", operation);
-      await this.driver.copyTo(storageKey, destinationUri);
-      return objectStorageSuccess(undefined);
-    } catch (error) {
-      return objectStorageFailure("unavailable", operation, error);
+      await this.driver.releaseView(scope);
+    } catch {
+      // View caches are also removed at startup, shutdown and erase.
     }
   }
 
@@ -170,30 +184,43 @@ export class LocalObjectStorage implements ObjectStorage {
   }
 }
 
+/** Stores managed files encrypted with the device-bound file key; plaintext stays in views. */
 export class ExpoFileSystemDriver implements ObjectStorageDriver {
-  private readonly root = new Directory(Paths.document, "managed-objects");
+  private readonly root = new Directory(Paths.document, vaultDirectoryName);
+  private readonly views = new Directory(Paths.cache, vaultViewDirectoryName);
 
-  private ensureDirectories(): void {
+  private async ensureDirectories(): Promise<void> {
     this.root.create({ idempotent: true, intermediates: true });
     new Directory(this.root, "staging").create({ idempotent: true, intermediates: true });
     new Directory(this.root, "objects").create({ idempotent: true, intermediates: true });
+    // Exclude the vault directory before writing any object, including on first creation and after erase.
+    if (Platform.OS === "ios") await localVault().excludeFromBackup([this.root.uri]);
   }
 
-  async copyFrom(sourceUri: string, key: string, maximumBytes: number): Promise<boolean> {
-    this.ensureDirectories();
-    const target = this.file(key);
-    if (sourceUri.startsWith("content:") || sourceUri.startsWith("document-bookmark:")) {
-      return documentImport().copyToStaging(sourceUri, target.uri, maximumBytes);
-    }
-    const source = new File(sourceUri);
-    const size = source.size;
-    if (size <= 0 || size > maximumBytes) return false;
-    await source.copy(target, { overwrite: true });
-    return true;
+  async importFrom(
+    sourceUri: string,
+    key: string,
+    maximumBytes: number,
+  ): Promise<ObjectDigest | null> {
+    await this.ensureDirectories();
+    return localVault().importFile(sourceUri, this.file(key).uri, maximumBytes);
   }
 
-  async copyTo(key: string, destinationUri: string): Promise<void> {
-    await this.file(key).copy(new File(destinationUri), { overwrite: true });
+  inspect(key: string): Promise<ObjectDigest | null> {
+    return localVault().inspectFile(this.file(key).uri);
+  }
+
+  async materialize(key: string, scope: string): Promise<string | null> {
+    const source = this.file(key);
+    const directory = new Directory(this.views, scope);
+    directory.create({ idempotent: true, intermediates: true });
+    const target = new File(directory, source.name);
+    return (await localVault().decryptFile(source.uri, target.uri)) ? target.uri : null;
+  }
+
+  async releaseView(scope: string): Promise<void> {
+    const directory = new Directory(this.views, scope);
+    if (directory.exists) directory.delete();
   }
 
   async delete(key: string): Promise<void> {
@@ -205,29 +232,21 @@ export class ExpoFileSystemDriver implements ObjectStorageDriver {
   }
 
   list(prefix: string): readonly string[] {
-    this.ensureDirectories();
     const directory = new Directory(this.root, prefix);
-    return directory.exists ? directory.list().map((entry) => entry.name) : [];
+    return directory.exists
+      ? directory
+          .list()
+          .map((entry) => entry.name)
+          .filter((name) => !name.startsWith("."))
+      : [];
   }
 
   async move(fromKey: string, toKey: string): Promise<void> {
     await this.file(fromKey).move(this.file(toKey), { overwrite: false });
   }
 
-  digest(key: string): Promise<string> {
-    return this.file(key).digest("SHA-256");
-  }
-
-  size(key: string): number {
-    return this.file(key).size;
-  }
-
-  uri(key: string): string {
-    return this.file(key).uri;
-  }
-
   private file(key: string): File {
-    if (!storageObjectKey(key).ok || !/^(staging|objects)\/[^/]+$/.test(key)) {
+    if (!storageObjectKey(key).ok || !/^(staging|objects)\/[^/.][^/]*$/.test(key)) {
       throw new Error("Managed object key must remain inside its storage directory");
     }
     return new File(this.root, ...key.split("/"));
@@ -254,8 +273,11 @@ export function cleanTransientDocumentFiles(preservePicker = false): void {
   }
 }
 
+const viewScopePattern = /^[A-Za-z0-9-]{1,64}$/;
+
 export const transientFileDirectories = [
-  "document-previews",
+  vaultViewDirectoryName,
+  documentPreviewDirectoryName,
   "document-exports",
   "DocumentPicker",
   "ImagePicker",

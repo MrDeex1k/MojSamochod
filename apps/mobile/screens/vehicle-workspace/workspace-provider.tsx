@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type PropsWithChildren } from "react";
+import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
 import { useApplicationServices } from "@/components/providers/application-provider";
 import { ScrollPositionProvider } from "@/components/layout/scroll-positions";
 import { WorkspaceDataSource, type WorkspaceSection } from "./workspace-data-source";
@@ -16,6 +16,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   const [source] = useState(() => new WorkspaceDataSource(services));
   const [revision, setRevision] = useState(0);
   const [selection, setSelection] = useState<Partial<Record<WorkspaceSection, string>>>({});
+  useEffect(() => () => source.dispose(), [source]);
   return (
     <WorkspaceContext.Provider
       value={{

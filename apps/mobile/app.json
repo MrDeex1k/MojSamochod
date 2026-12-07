@@ -75,6 +75,8 @@
           "backgroundColor": "#010101"
         }
       ],
+      ["expo-sqlite", { "useSQLCipher": true }],
+      "./plugins/with-local-data-backup-exclusion.cjs",
       "./plugins/with-local-only-notifications.cjs",
       ["expo-notifications", { "enableBackgroundRemoteNotifications": false }]
     ],

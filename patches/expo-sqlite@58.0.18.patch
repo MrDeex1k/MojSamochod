@@ -2,10 +2,11 @@ diff --git a/Package.swift b/Package.swift
 new file mode 100644
 --- /dev/null
 +++ b/Package.swift
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,26 @@
 +// swift-tools-version: 6.2
 +import PackageDescription
 +
++// Moje Auto builds SQLCipher so every on-device database is encrypted at rest.
 +let package = Package(
 +  name: "expo-sqlite",
 +  platforms: [.iOS("16.4")],
@@ -13,17 +14,212 @@ new file mode 100644
 +  targets: [
 +    .target(
 +      name: "ExpoSQLiteC",
-+      path: "vendor/sqlite3",
++      path: "vendor/sqlcipher",
 +      sources: ["sqlite3.c"],
 +      publicHeadersPath: ".",
-+      cSettings: [.define("HAVE_USLEEP", to: "1"), .define("SQLITE_ENABLE_LOCKING_STYLE", to: "0"), .define("SQLITE_ENABLE_BYTECODE_VTAB", to: "1"), .define("SQLITE_TEMP_STORE", to: "2"), .define("SQLITE_ENABLE_SESSION", to: "1"), .define("SQLITE_ENABLE_PREUPDATE_HOOK", to: "1"), .define("SQLITE_ENABLE_MATH_FUNCTIONS", to: "1"), .define("SQLITE_ENABLE_API_ARMOR", to: "1"), .define("SQLITE_ENABLE_FTS4", to: "1"), .define("SQLITE_ENABLE_FTS3_PARENTHESIS", to: "1"), .define("SQLITE_ENABLE_FTS5", to: "1")]
++      cSettings: [.define("HAVE_USLEEP", to: "1"), .define("SQLITE_ENABLE_LOCKING_STYLE", to: "0"), .define("SQLITE_ENABLE_BYTECODE_VTAB", to: "1"), .define("SQLITE_TEMP_STORE", to: "2"), .define("SQLITE_ENABLE_SESSION", to: "1"), .define("SQLITE_ENABLE_PREUPDATE_HOOK", to: "1"), .define("SQLITE_ENABLE_MATH_FUNCTIONS", to: "1"), .define("SQLITE_ENABLE_API_ARMOR", to: "1"), .define("SQLITE_ENABLE_FTS4", to: "1"), .define("SQLITE_ENABLE_FTS3_PARENTHESIS", to: "1"), .define("SQLITE_ENABLE_FTS5", to: "1"), .define("SQLITE_HAS_CODEC", to: "1"), .define("SQLCIPHER_CRYPTO_CC"), .define("SQLITE_EXTRA_INIT", to: "sqlcipher_extra_init"), .define("SQLITE_EXTRA_SHUTDOWN", to: "sqlcipher_extra_shutdown"), .define("NDEBUG")],
++      linkerSettings: [.linkedFramework("Security")]
 +    ),
 +    .target(
 +      name: "ExpoSQLite",
 +      dependencies: ["ExpoSQLiteC"],
 +      path: "ios",
 +      exclude: ["Benchmarks", "Tests", "ExpoSQLite.podspec"],
-+      swiftSettings: [.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "ExpoSQLiteC", "-Xcc", "-DHAVE_USLEEP=1", "-Xcc", "-DSQLITE_ENABLE_LOCKING_STYLE=0", "-Xcc", "-DSQLITE_ENABLE_BYTECODE_VTAB=1", "-Xcc", "-DSQLITE_TEMP_STORE=2", "-Xcc", "-DSQLITE_ENABLE_SESSION=1", "-Xcc", "-DSQLITE_ENABLE_PREUPDATE_HOOK=1", "-Xcc", "-DSQLITE_ENABLE_MATH_FUNCTIONS=1", "-Xcc", "-DSQLITE_ENABLE_API_ARMOR=1", "-Xcc", "-DSQLITE_ENABLE_FTS4=1", "-Xcc", "-DSQLITE_ENABLE_FTS3_PARENTHESIS=1", "-Xcc", "-DSQLITE_ENABLE_FTS5=1"])]
++      swiftSettings: [.unsafeFlags(["-Xfrontend", "-import-module", "-Xfrontend", "ExpoSQLiteC", "-Xcc", "-DHAVE_USLEEP=1", "-Xcc", "-DSQLITE_ENABLE_LOCKING_STYLE=0", "-Xcc", "-DSQLITE_ENABLE_BYTECODE_VTAB=1", "-Xcc", "-DSQLITE_TEMP_STORE=2", "-Xcc", "-DSQLITE_ENABLE_SESSION=1", "-Xcc", "-DSQLITE_ENABLE_PREUPDATE_HOOK=1", "-Xcc", "-DSQLITE_ENABLE_MATH_FUNCTIONS=1", "-Xcc", "-DSQLITE_ENABLE_API_ARMOR=1", "-Xcc", "-DSQLITE_ENABLE_FTS4=1", "-Xcc", "-DSQLITE_ENABLE_FTS3_PARENTHESIS=1", "-Xcc", "-DSQLITE_ENABLE_FTS5=1", "-Xcc", "-DSQLITE_HAS_CODEC=1", "-Xcc", "-DSQLCIPHER_CRYPTO_CC", "-Xcc", "-DSQLITE_EXTRA_INIT=sqlcipher_extra_init", "-Xcc", "-DSQLITE_EXTRA_SHUTDOWN=sqlcipher_extra_shutdown", "-Xcc", "-DNDEBUG"])]
 +    )
 +  ]
 +)
+diff --git a/android/src/main/cpp/NativeDatabaseBinding.cpp b/android/src/main/cpp/NativeDatabaseBinding.cpp
+--- a/android/src/main/cpp/NativeDatabaseBinding.cpp
++++ b/android/src/main/cpp/NativeDatabaseBinding.cpp
+@@ -5,6 +5,8 @@
+
+ #include "Exceptions.h"
+
++#include <vector>
++
+ namespace jni = facebook::jni;
+
+ namespace expo {
+@@ -29,6 +31,7 @@
+       makeNativeMethod("sqlite3_load_extension",
+                        NativeDatabaseBinding::sqlite3_load_extension),
+       makeNativeMethod("sqlite3_open", NativeDatabaseBinding::sqlite3_open),
++      makeNativeMethod("sqlite3_key", NativeDatabaseBinding::sqlite3_key),
+       makeNativeMethod("sqlite3_prepare_v2",
+                        NativeDatabaseBinding::sqlite3_prepare_v2),
+       makeNativeMethod("sqlite3_serialize",
+@@ -98,6 +101,23 @@
+   return ::exsqlite3_open(dbPath.c_str(), &db);
+ }
+
++// Moje Auto: keys SQLCipher before any page is read. Builds without SQLCipher fail closed.
++int NativeDatabaseBinding::sqlite3_key(jni::alias_ref<jni::JArrayByte> key) {
++#ifdef SQLITE_HAS_CODEC
++  auto size = key->size();
++  std::vector<signed char> buffer(size);
++  key->getRegion(0, size, buffer.data());
++  int result = ::exsqlite3_key(db, buffer.data(), static_cast<int>(size));
++  volatile signed char *bytes = buffer.data();
++  for (size_t index = 0; index < buffer.size(); index++) {
++    bytes[index] = 0;
++  }
++  return result;
++#else
++  return SQLITE_MISUSE;
++#endif
++}
++
+ int NativeDatabaseBinding::sqlite3_prepare_v2(
+     const std::string &source,
+     jni::alias_ref<NativeStatementBinding::javaobject> statement) {
+diff --git a/android/src/main/cpp/NativeDatabaseBinding.h b/android/src/main/cpp/NativeDatabaseBinding.h
+--- a/android/src/main/cpp/NativeDatabaseBinding.h
++++ b/android/src/main/cpp/NativeDatabaseBinding.h
+@@ -31,6 +31,7 @@
+   int sqlite3_load_extension(const std::string &libPath,
+                              const std::string &entryPoint);
+   int sqlite3_open(const std::string &dbPath);
++  int sqlite3_key(jni::alias_ref<jni::JArrayByte> key);
+   int sqlite3_prepare_v2(
+       const std::string &source,
+       jni::alias_ref<NativeStatementBinding::javaobject> statement);
+diff --git a/android/src/main/java/expo/modules/sqlite/NativeDatabaseBinding.kt b/android/src/main/java/expo/modules/sqlite/NativeDatabaseBinding.kt
+--- a/android/src/main/java/expo/modules/sqlite/NativeDatabaseBinding.kt
++++ b/android/src/main/java/expo/modules/sqlite/NativeDatabaseBinding.kt
+@@ -53,6 +53,7 @@
+   external fun sqlite3_last_insert_rowid(): Long
+   external fun sqlite3_load_extension(libPath: String, entryPoint: String): Int
+   external fun sqlite3_open(dbPath: String): Int
++  external fun sqlite3_key(key: ByteArray): Int
+   external fun sqlite3_prepare_v2(source: String, statement: NativeStatementBinding): Int
+   external fun sqlite3_serialize(databaseName: String): ByteArray
+   external fun sqlite3_deserialize(databaseName: String, serializedData: ByteArray): Int
+diff --git a/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt b/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt
+--- a/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt
++++ b/android/src/main/java/expo/modules/sqlite/SQLiteModule.kt
+@@ -161,6 +161,14 @@
+       if (connection.ref.sqlite3_open(dbPath) != NativeDatabaseBinding.SQLITE_OK) {
+         throw OpenDatabaseException(databasePath)
+       }
++      if (options.useVaultKey) {
++        try {
++          applyVaultKey(connection, androidContext)
++        } catch (error: Throwable) {
++          connection.ref.sqlite3_close()
++          throw error
++        }
++      }
+     }
+
+     addCachedDatabase(connection)
+@@ -325,3 +333,32 @@
+
+   // endregion
+ }
++
++// Moje Auto: the key is read from the native vault and never crosses the JavaScript bridge.
++// The vault class is resolved at runtime so expo-sqlite keeps no build-time dependency on it.
++private fun applyVaultKey(connection: DatabaseConnection, context: android.content.Context) {
++  val key = try {
++    Class.forName("expo.modules.documentpreview.DatabaseKeyProvider")
++      .getMethod("databaseKeyHex", android.content.Context::class.java)
++      .invoke(null, context) as? ByteArray
++  } catch (_: ReflectiveOperationException) {
++    null
++  }
++  if (key == null || key.size != 64) {
++    key?.fill(0)
++    throw OpenDatabaseException("vault", "The encrypted database key is unavailable")
++  }
++  val literal = ByteArray(67)
++  try {
++    literal[0] = 'x'.code.toByte()
++    literal[1] = '\''.code.toByte()
++    key.copyInto(literal, 2)
++    literal[66] = '\''.code.toByte()
++    if (connection.ref.sqlite3_key(literal) != NativeDatabaseBinding.SQLITE_OK) {
++      throw OpenDatabaseException("vault", "The encrypted database key was rejected")
++    }
++  } finally {
++    key.fill(0)
++    literal.fill(0)
++  }
++}
+diff --git a/android/src/main/java/expo/modules/sqlite/SQLiteOptions.kt b/android/src/main/java/expo/modules/sqlite/SQLiteOptions.kt
+--- a/android/src/main/java/expo/modules/sqlite/SQLiteOptions.kt
++++ b/android/src/main/java/expo/modules/sqlite/SQLiteOptions.kt
+@@ -8,5 +8,7 @@
+ internal data class OpenDatabaseOptions(
+   val enableChangeListener: Boolean = false,
+   val useNewConnection: Boolean = false,
+-  val finalizeUnusedStatementsBeforeClosing: Boolean = true
++  val finalizeUnusedStatementsBeforeClosing: Boolean = true,
++  // Moje Auto: key the connection with the device-bound database key held by the native vault.
++  val useVaultKey: Boolean = false
+ )
+diff --git a/ios/SQLiteModule.swift b/ios/SQLiteModule.swift
+--- a/ios/SQLiteModule.swift
++++ b/ios/SQLiteModule.swift
+@@ -138,6 +138,14 @@
+           if exsqlite3_open(path.toFilePath(), &db) != SQLITE_OK {
+             throw DatabaseException()
+           }
++          if options.useVaultKey {
++            do {
++              try applyVaultKey(db)
++            } catch {
++              exsqlite3_close(db)
++              throw error
++            }
++          }
+         }
+
+         let database = NativeDatabase(db, databasePath: databasePath, openOptions: options)
+@@ -394,3 +402,36 @@
+     }
+   }
+ }
++
++// Moje Auto: the key is read from the native vault and never crosses the JavaScript bridge.
++// The vault class is resolved at runtime so expo-sqlite keeps no build-time dependency on it.
++private func applyVaultKey(_ db: OpaquePointer?) throws {
++  let selector = NSSelectorFromString("databaseKeyHex")
++  guard let provider = NSClassFromString("MojeAutoDatabaseKeyProvider") as? NSObject.Type,
++    provider.responds(to: selector),
++    let value = provider.perform(selector)?.takeUnretainedValue() as? NSData,
++    value.length == 64 else {
++    throw VaultKeyUnavailableException()
++  }
++  defer { (value as? NSMutableData)?.resetBytes(in: NSRange(location: 0, length: value.length)) }
++  var key = [UInt8](repeating: 0, count: 67)
++  defer { key.withUnsafeMutableBytes { _ = memset($0.baseAddress, 0, $0.count) } }
++  key.withUnsafeMutableBytes { buffer in
++    buffer[0] = UInt8(ascii: "x")
++    buffer[1] = UInt8(ascii: "'")
++    value.getBytes(buffer.baseAddress! + 2, length: 64)
++    buffer[66] = UInt8(ascii: "'")
++  }
++  let status = key.withUnsafeBytes { exsqlite3_key(db, $0.baseAddress, Int32($0.count)) }
++  guard status == SQLITE_OK else { throw VaultKeyUnavailableException() }
++}
++
++internal final class VaultKeyUnavailableException: Exception {
++  override var code: String {
++    "E_SQLITE_VAULT_KEY"
++  }
++
++  override var reason: String {
++    "The encrypted database key is unavailable"
++  }
++}
+diff --git a/ios/SQLiteOptions.swift b/ios/SQLiteOptions.swift
+--- a/ios/SQLiteOptions.swift
++++ b/ios/SQLiteOptions.swift
+@@ -7,4 +7,6 @@
+   var enableChangeListener: Bool = false
+   var useNewConnection: Bool = false
+   var finalizeUnusedStatementsBeforeClosing: Bool = true
++  // Moje Auto: key the connection with the device-bound database key held by the native vault.
++  var useVaultKey: Bool = false
+ }

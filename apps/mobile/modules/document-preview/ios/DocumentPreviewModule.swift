@@ -7,10 +7,8 @@ public class DocumentPreviewModule: Module {
     Name("DocumentPreview")
 
     AsyncFunction("renderPage") { (uri: String, pageIndex: Int) -> [String: Any] in
-      let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-      let root = documents.appendingPathComponent("managed-objects/objects").standardizedFileURL.resolvingSymlinksInPath()
-      guard let source = URL(string: uri), source.isFileURL,
-        source.standardizedFileURL.resolvingSymlinksInPath().path.hasPrefix(root.path + "/"),
+      // Only short-lived plaintext copies materialized by the vault may be rendered.
+      guard let source = try? VaultPaths.viewFile(uri),
         let document = PDFDocument(url: source), !document.isLocked,
         pageIndex >= 0, pageIndex < document.pageCount,
         let page = document.page(at: pageIndex)
@@ -24,7 +22,7 @@ public class DocumentPreviewModule: Module {
       let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("document-previews")
       try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
       let output = cache.appendingPathComponent(UUID().uuidString + ".png")
-      try data.write(to: output, options: .atomic)
+      try data.write(to: output, options: [.atomic, .completeFileProtection])
       return ["uri": output.absoluteString, "pageCount": document.pageCount, "text": page.string ?? ""]
     }
   }

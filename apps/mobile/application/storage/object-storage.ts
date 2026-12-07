@@ -40,7 +40,7 @@ export type StoredObject = Readonly<{
 }>;
 
 export interface ObjectStorage {
-  /** Copies an external URI into private staging storage and computes its integrity metadata. */
+  /** Encrypts an external URI into private staging storage and records plaintext integrity metadata. */
   stage(
     input: Readonly<{
       extension: StagedObject["extension"];
@@ -62,11 +62,14 @@ export interface ObjectStorage {
   /** Removes a durable object. Missing objects are treated as successfully deleted. */
   delete(storageKey: StorageObjectKey): Promise<ObjectStorageResult<void>>;
 
-  /** Resolves a durable object to a private local URI suitable for native rendering. */
-  getUri(storageKey: StorageObjectKey): ObjectStorageResult<string>;
+  /**
+   * Decrypts an authenticated durable object into a private, short-lived view file for native
+   * rendering. Views share a scope so a caller can release every plaintext copy it requested.
+   */
+  openView(storageKey: StorageObjectKey, scope: string): Promise<ObjectStorageResult<string>>;
 
-  /** Copies a durable object to a caller-provided URI for sharing or archive creation. */
-  copyTo(storageKey: StorageObjectKey, destinationUri: string): Promise<ObjectStorageResult<void>>;
+  /** Removes the plaintext view files of a scope. Missing views are treated as released. */
+  releaseView(scope: string): Promise<void>;
 }
 
 export function objectStorageFailure<T = never>(

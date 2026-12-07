@@ -207,6 +207,66 @@ describe("DocumentDetail", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(services.delete).toHaveBeenCalledWith(vehicle.id, document.id);
   });
+
+  it("releases the decrypted view when the document is no longer displayed", async () => {
+    const services = service();
+    const view = await renderDocument(services);
+    await waitFor(() => expect(services.getFile).toHaveBeenCalledTimes(1));
+
+    await view.unmount();
+
+    expect(services.releaseFile).toHaveBeenCalledWith(document);
+  });
+
+  it("releases a decrypted view that finishes loading after the document is closed", async () => {
+    let finish!: (value: Awaited<ReturnType<VehicleDocumentService["getFile"]>>) => void;
+    const services = service();
+    services.getFile.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    const view = await renderDocument(services);
+    await view.unmount();
+    expect(services.releaseFile).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finish(
+        repositorySuccess({
+          mimeType: "image/png",
+          name: "invoice.png",
+          uri: "file:///invoice.png",
+        }),
+      );
+    });
+
+    expect(services.releaseFile).toHaveBeenCalledTimes(2);
+    expect(services.releaseFile).toHaveBeenLastCalledWith(document);
+  });
+
+  it("releases a decrypted view if loading rejects after the document is closed", async () => {
+    let fail!: (error: Error) => void;
+    const services = service();
+    services.getFile.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+
+    const view = await renderDocument(services);
+    await view.unmount();
+    expect(services.releaseFile).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fail(new Error("Read failed"));
+    });
+
+    expect(services.releaseFile).toHaveBeenCalledTimes(2);
+    expect(services.releaseFile).toHaveBeenLastCalledWith(document);
+  });
 });
 
 function service(): jest.Mocked<VehicleDocumentService> {
@@ -219,6 +279,7 @@ function service(): jest.Mocked<VehicleDocumentService> {
     getFile: jest.fn(async () =>
       repositorySuccess({ mimeType: "image/png", name: "invoice.png", uri: "file:///invoice.png" }),
     ),
+    releaseFile: jest.fn(async () => undefined),
   } as unknown as jest.Mocked<VehicleDocumentService>;
 }
 

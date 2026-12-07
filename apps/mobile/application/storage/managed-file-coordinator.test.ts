@@ -371,14 +371,14 @@ function storageFake(events: string[]): ObjectStorage {
       events.push("storage.commit");
       return objectStorageSuccess({ ...staged, storageKey: storedKey });
     },
-    copyTo: async () => objectStorageSuccess(undefined),
     delete: async () => objectStorageSuccess(undefined),
     discard: async () => {
       events.push("storage.discard");
       return objectStorageSuccess(undefined);
     },
     listStagedKeys: async () => objectStorageSuccess([]),
-    getUri: () => objectStorageSuccess("file:///managed/photo.jpg"),
+    openView: async () => objectStorageSuccess("file:///vault-view/photo/photo.jpg"),
+    releaseView: async () => undefined,
     stage: async () => {
       events.push("storage.stage");
       return objectStorageSuccess(staged);

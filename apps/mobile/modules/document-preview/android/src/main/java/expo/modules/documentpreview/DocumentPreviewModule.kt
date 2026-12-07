@@ -19,11 +19,8 @@ class DocumentPreviewModule : Module() {
 
     AsyncFunction("renderPage") { uri: String, pageIndex: Int ->
       val context = requireNotNull(appContext.reactContext)
-      val sourceUri = Uri.parse(uri)
-      require(sourceUri.scheme == "file")
-      val source = File(requireNotNull(sourceUri.path)).canonicalFile
-      val root = File(context.filesDir, "managed-objects/objects").canonicalFile
-      require(source.path.startsWith(root.path + File.separator))
+      // Only short-lived plaintext copies materialized by the vault may be rendered.
+      val source = VaultPaths.viewFile(context, uri)
       ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
         PdfRenderer(descriptor).use { renderer ->
           require(pageIndex >= 0 && pageIndex < renderer.pageCount)

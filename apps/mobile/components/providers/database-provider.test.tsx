@@ -5,7 +5,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { AppDatabase, DatabaseHandle } from "@/infrastructure/database/database";
 
-import { DatabaseProvider, useDatabase } from "./database-provider";
+import { LocalStorageError } from "@/infrastructure/storage/local-storage-bootstrap";
+
+import { DatabaseProvider, useDatabase, useReloadDatabase } from "./database-provider";
 
 const initialMetrics = {
   frame: { height: 852, width: 393, x: 0, y: 0 },
@@ -173,4 +175,72 @@ it("recreates stateful services when a provider obtains a replacement database h
   expect(await screen.findByText("New connection")).toBeOnTheScreen();
   expect(first.close).toHaveBeenCalledTimes(1);
   expect(serviceHandles).toEqual([first.database, next.database]);
+});
+
+describe("DatabaseProvider storage failures", () => {
+  const failure = (kind: "keys-lost" | "locked") => new LocalStorageError(kind);
+
+  it("asks to unlock the device and retries when storage is locked", async () => {
+    const user = userEvent.setup();
+    const initialize = jest
+      .fn<Promise<DatabaseHandle>, []>()
+      .mockRejectedValueOnce(failure("locked"))
+      .mockResolvedValueOnce(createDatabaseHandle());
+    await renderWithSafeArea(
+      <DatabaseProvider initialize={initialize} scheduleErase={jest.fn()}>
+        <Text>Vehicle history</Text>
+      </DatabaseProvider>,
+    );
+    expect(await screen.findByText("Unlock your device")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Vehicle history")).toBeOnTheScreen();
+  });
+
+  it("erases unreadable data only after explicit confirmation", async () => {
+    const user = userEvent.setup();
+    const scheduleErase = jest.fn();
+    const initialize = jest
+      .fn<Promise<DatabaseHandle>, []>()
+      .mockRejectedValueOnce(failure("keys-lost"))
+      .mockResolvedValueOnce(createDatabaseHandle());
+    await renderWithSafeArea(
+      <DatabaseProvider initialize={initialize} scheduleErase={scheduleErase}>
+        <Text>Vehicle history</Text>
+      </DatabaseProvider>,
+    );
+    expect(await screen.findByText("Your data cannot be decrypted")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Erase and start over" }));
+    await user.press(screen.getByRole("button", { name: "Cancel" }));
+    expect(scheduleErase).not.toHaveBeenCalled();
+    expect(initialize).toHaveBeenCalledTimes(1);
+
+    await user.press(screen.getByRole("button", { name: "Erase and start over" }));
+    await user.press(screen.getByRole("button", { name: "Erase permanently" }));
+    expect(scheduleErase).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Vehicle history")).toBeOnTheScreen();
+    expect(initialize).toHaveBeenCalledTimes(2);
+  });
+
+  it("reopens storage on request from application content", async () => {
+    const user = userEvent.setup();
+    const first = createDatabaseHandle();
+    const initialize = jest
+      .fn<Promise<DatabaseHandle>, []>()
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(createDatabaseHandle());
+    function Reload() {
+      const reload = useReloadDatabase();
+      return <Text onPress={reload}>Reload</Text>;
+    }
+    await renderWithSafeArea(
+      <DatabaseProvider initialize={initialize} scheduleErase={jest.fn()}>
+        <Reload />
+      </DatabaseProvider>,
+    );
+    await user.press(await screen.findByText("Reload"));
+    expect(await screen.findByText("Reload")).toBeOnTheScreen();
+    await waitFor(() => expect(first.close).toHaveBeenCalledTimes(1));
+    expect(initialize).toHaveBeenCalledTimes(2);
+  });
 });

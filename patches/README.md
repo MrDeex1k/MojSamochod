@@ -82,3 +82,25 @@ in the workspace.
 
 Review these patches and generator workarounds when upgrading either framework.
 They are specific to the experimental SDK 58 SwiftPM integration.
+
+## Encrypted local database (expo-sqlite 58.0.18)
+
+The app enables `useSQLCipher` for `expo-sqlite`, so both platforms build the
+vendored SQLCipher amalgamation instead of plain SQLite. The SwiftPM manifest in
+the patch compiles `vendor/sqlcipher` with `SQLITE_HAS_CODEC`, CommonCrypto
+(`SQLCIPHER_CRYPTO_CC`) and SQLCipher's init and shutdown hooks, while keeping the
+same session, preupdate, math, API armor and FTS flags as the stock target.
+
+The patch also adds an opt-in `useVaultKey` open option. When it is set, the native
+module asks the app's Document Preview module for the device-bound database key
+(`MojeAutoDatabaseKeyProvider` on iOS, `expo.modules.documentpreview.DatabaseKeyProvider`
+on Android, both looked up reflectively so that expo-sqlite has no compile-time
+dependency on the app) and calls `sqlite3_key` before any page is read. The raw key
+never crosses into JavaScript. If the provider or key is unavailable, opening fails
+instead of falling back to an unencrypted database. Connections without the option,
+such as the one-time read of the legacy plaintext database during migration, are
+unchanged.
+
+Review this patch together with `apps/mobile/infrastructure/storage/local-storage-bootstrap.ts`
+when upgrading expo-sqlite: the bootstrap rejects a build whose `PRAGMA cipher_version`
+is empty, so a lost SQLCipher build fails closed rather than writing plaintext.

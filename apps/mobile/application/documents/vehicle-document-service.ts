@@ -152,6 +152,11 @@ export class VehicleDocumentService {
     });
   }
 
+  /** Removes the plaintext view created by getFile. Safe to call more than once. */
+  releaseFile(document: Pick<VehicleDocument, "fileReference">): Promise<void> {
+    return this.managedFiles.releaseView(document.fileReference).catch(() => undefined);
+  }
+
   async replace(
     existing: VehicleDocument,
     file: PickedDocument,

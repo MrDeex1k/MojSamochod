@@ -4,6 +4,5 @@ import type { DocumentPickResult } from "@/application/documents/document-file-p
 export function documentImport() {
   return requireNativeModule<{
     pick(maximumBytes: number): Promise<DocumentPickResult>;
-    copyToStaging(source: string, destination: string, maximumBytes: number): Promise<boolean>;
   }>("DocumentImport");
 }
