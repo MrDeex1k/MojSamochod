@@ -46,10 +46,10 @@ Notifications adapts its system presentation callback only under
 argument as `Int`. The patch forwards all option bits to the system callback and
 preserves the usual OptionSet signature in other builds.
 
-Expo UI 58.1.0 includes an Objective-C++ touch-handler helper but does not ship an
+Expo UI 58.2.0 includes an Objective-C++ touch-handler helper but does not ship an
 Apple prebuilt artifact. Its patch splits the helper into an Objective-C++ target
 and imports it into the Swift target, allowing Expo autolinking to compile sources.
-Screens 4.30.1's manifest includes its new navigation-bar, tab-item coordinator,
+Screens 4.31.0's manifest includes its new navigation-bar, tab-item coordinator,
 and bottom-accessory wrapper sources. Its upstream detached-stack guard replaces
 the former local Android header fix.
 
@@ -85,7 +85,7 @@ in the workspace.
 Review these patches and generator workarounds when upgrading either framework.
 They are specific to the experimental SDK 58 SwiftPM integration.
 
-## Encrypted local database (expo-sqlite 58.0.18)
+## Encrypted local database (expo-sqlite 58.0.19)
 
 The app enables `useSQLCipher` for `expo-sqlite`, so both platforms build the
 vendored SQLCipher amalgamation instead of plain SQLite. The SwiftPM manifest in

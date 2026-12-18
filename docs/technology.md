@@ -22,16 +22,16 @@ transitive versions; Git ignores that file.
 
 | Area                  | Current choice                                                                | Role                                                                        |
 | --------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Application framework | Expo SDK 58 (`expo` 58.1.1)                                                   | Cross-platform runtime, native modules, and development workflow.           |
-| UI runtime            | React Native 0.88.1 and React 19.3.0                                          | Shared Android phone/tablet, iOS, and iPadOS application code.              |
-| Language              | TypeScript 7.0.2                                                              | Static typing for application and domain code.                              |
-| Navigation            | Expo Router 58.0.34                                                           | File-based navigation and typed routes.                                     |
+| Application framework | Expo SDK 58 (`expo` 58.1.4)                                                   | Cross-platform runtime, native modules, and development workflow.           |
+| UI runtime            | React Native 0.88.2 and React 19.3.0                                          | Shared Android phone/tablet, iOS, and iPadOS application code.              |
+| Language              | TypeScript 7.1.2                                                              | Static typing for application and domain code.                              |
+| Navigation            | Expo Router 58.1.1                                                            | File-based navigation and typed routes.                                     |
 | Styling               | NativeWind 5.0.0-rc.0, Tailwind CSS 4.3.5, `react-native-css` 3.1.0-rc.0      | Shared utility styling and CSS interoperability.                            |
-| Animation runtime     | React Native Reanimated 4.7.1 and React Native Worklets 0.13.0                | Performant native-thread interaction and motion where justified.            |
+| Animation runtime     | React Native Reanimated 4.7.1 and React Native Worklets 0.13.3                | Performant native-thread interaction and motion where justified.            |
 | Gestures              | React Native Gesture Handler 3.3.0                                            | Platform-aware touch interactions.                                          |
 | System appearance     | Expo System UI 58.0.7                                                         | Applies the dark interface style consistently on Android.                   |
-| Unit/component tests  | Jest 30.5.2, Jest Expo 58.0.16, React Native Testing Library 14.1.1           | Tests pure logic and user-visible component behavior.                       |
-| Local database        | Expo SQLite 58.0.18 and Drizzle ORM 0.45.4                                    | Persistent SQLite access and typed queries.                                 |
+| Unit/component tests  | Jest 30.5.2, Jest Expo 58.0.17, React Native Testing Library 14.1.1           | Tests pure logic and user-visible component behavior.                       |
+| Local database        | Expo SQLite 58.0.19 and Drizzle ORM 0.45.4                                    | Persistent SQLite access and typed queries.                                 |
 | Database migrations   | Drizzle Kit 0.31.11                                                           | Generates reviewable SQL migrations bundled with the application.           |
 | Record identifiers    | UUID 14.0.3 and Expo Crypto 58.0.9                                            | UUIDv7 generation backed by native secure randomness.                       |
 | Document import       | Expo Document Picker 58.0.5                                                   | Native PDF/JPEG/PNG selection with platform-granted file access.            |
@@ -44,11 +44,11 @@ Compatible dependencies were refreshed for SDK 58 without changing the Node pin 
 the `lightningcss` 1.30.1 override: the
 [NativeWind v5 installation guide](https://www.nativewind.dev/v5/getting-started/installation)
 still requires it to avoid CSS deserialization failures. React/RN and native modules follow the
-installed Expo compatibility matrix; Jest 30 matches the Jest 30 internals of `jest-expo` 58.0.16.
+installed Expo compatibility matrix; Jest 30 matches the Jest 30 internals of `jest-expo` 58.0.17.
 Newer registry versions alone are not a reason to bypass SDK compatibility.
 
 Versioned `packageExtensions` give Expo Linking, Expo Constants, Expo File System and Expo DOM WebView
-the same Expo Modules Core dependency used by the installed Expo SDK (currently 58.2.1).
+the same Expo Modules Core dependency used by the installed Expo SDK (currently 58.2.3).
 Update these entries when the SDK's core dependency changes, then run `native:check` to
 confirm that Apple and Android autolinking have no duplicate native modules.
 The root overrides keep Expo Asset, Modules Core, and Modules JSI on the versions used by the

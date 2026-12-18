@@ -58,6 +58,7 @@ it("clears only owned scheduled and delivered notifications without requesting p
       body: null,
       categoryIdentifier: null,
       sound: null,
+      image: null,
       launchImageName: null,
       badge: null,
       attachments: [],

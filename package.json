@@ -35,19 +35,19 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@e2e-dev/mobile": "0.13.1",
-    "@playwright/test": "npm:flashwright-test@1.64.1-flashwright.13",
+    "@playwright/test": "npm:flashwright-test@1.64.1-flashwright.14",
     "@shadcn/lint": "0.2.5",
     "e2e": "0.26.1",
-    "fastq": "1.20.3",
+    "fastq": "1.20.5",
     "husky": "9.1.7",
-    "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
     "sfw": "2.0.6",
     "xcode": "4.0.0"
   },
   "overrides": {
     "expo-asset": "58.0.21",
-    "expo-modules-core": "58.2.1",
+    "expo-modules-core": "58.2.3",
     "expo-modules-jsi": "58.0.24",
     "lightningcss": "1.30.1"
   },
@@ -61,22 +61,22 @@
   "packageExtensions": {
     "expo-linking@58.0.17": {
       "dependencies": {
-        "expo-modules-core": "58.2.1"
+        "expo-modules-core": "58.2.3"
       }
     },
     "expo-constants@58.0.16": {
       "dependencies": {
-        "expo-modules-core": "58.2.1"
+        "expo-modules-core": "58.2.3"
       }
     },
-    "expo-file-system@58.0.16": {
+    "expo-file-system@58.0.18": {
       "dependencies": {
-        "expo-modules-core": "58.2.1"
+        "expo-modules-core": "58.2.3"
       }
     },
     "@expo/dom-webview@58.0.2": {
       "dependencies": {
-        "expo-modules-core": "58.2.1"
+        "expo-modules-core": "58.2.3"
       }
     }
   },
@@ -86,11 +86,11 @@
     "expo-application@58.1.2": "patches/expo-application@58.1.2.patch",
     "react-native-css@3.1.0-rc.0": "patches/react-native-css@3.1.0-rc.0.patch",
     "react-native-safe-area-context@5.11.1": "patches/react-native-safe-area-context@5.11.1.patch",
-    "@expo/ui@58.1.0": "patches/@expo+ui@58.1.0.patch",
-    "expo-modules-core@58.2.1": "patches/expo-modules-core@58.2.1.patch",
+    "@expo/ui@58.2.0": "patches/@expo+ui@58.2.0.patch",
+    "expo-modules-core@58.2.3": "patches/expo-modules-core@58.2.3.patch",
     "expo-modules-jsi@58.0.24": "patches/expo-modules-jsi@58.0.24.patch",
-    "expo-notifications@58.1.11": "patches/expo-notifications@58.1.11.patch",
-    "expo-sqlite@58.0.18": "patches/expo-sqlite@58.0.18.patch",
-    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch"
+    "expo-notifications@58.1.12": "patches/expo-notifications@58.1.12.patch",
+    "expo-sqlite@58.0.19": "patches/expo-sqlite@58.0.19.patch",
+    "react-native-screens@4.31.0": "patches/react-native-screens@4.31.0.patch"
   }
 }
