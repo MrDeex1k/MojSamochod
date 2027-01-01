@@ -9,10 +9,10 @@ public class LocalVaultModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LocalVault")
 
-    AsyncFunction("keyState") { () -> [String: String] in
+    AsyncFunction("keyState") { () throws -> [String: String] in
       [
-        "database": VaultKeychain.state(.database).rawValue,
-        "files": VaultKeychain.state(.files).rawValue,
+        "database": try VaultKeychain.state(.database).rawValue,
+        "files": try VaultKeychain.state(.files).rawValue,
       ]
     }
 
@@ -65,6 +65,22 @@ public class LocalVaultModule: Module {
         guard FileManager.default.fileExists(atPath: url.path) else { continue }
         try excludeFromBackup(url)
       }
+    }
+
+    // The system photo picker leaves the selected original in the app's temporary directory.
+    AsyncFunction("clearTemporaryFiles") {
+      let manager = FileManager.default
+      let entries = try manager.contentsOfDirectory(at: manager.temporaryDirectory, includingPropertiesForKeys: nil)
+      var failure: Error?
+      for entry in entries {
+        do {
+          try manager.removeItem(at: entry)
+        } catch {
+          // The system may have removed the entry already; keep clearing the others.
+          if manager.fileExists(atPath: entry.path) { failure = error }
+        }
+      }
+      if let failure { throw failure }
     }
   }
 }
@@ -124,6 +140,11 @@ final class VaultKeyMissingException: Exception {
   override var reason: String { "The vault key is missing" }
 }
 
+final class VaultKeyInvalidException: Exception {
+  override var code: String { "ERR_VAULT_KEY_INVALID" }
+  override var reason: String { "The vault key is malformed" }
+}
+
 final class VaultLockedException: Exception {
   override var code: String { "ERR_VAULT_LOCKED" }
   override var reason: String { "The vault is unavailable until the device is unlocked" }
@@ -148,7 +169,8 @@ enum VaultKeychain {
     ]
   }
 
-  static func state(_ kind: VaultKeyKind) -> VaultKeyState {
+  /// Reports `invalid` only for a malformed key; a keychain failure that may pass is thrown so startup can be retried.
+  static func state(_ kind: VaultKeyKind) throws -> VaultKeyState {
     do {
       var key = try read(kind)
       key.resetBytes(in: 0..<key.count)
@@ -157,7 +179,7 @@ enum VaultKeychain {
       return .locked
     } catch is VaultKeyMissingException {
       return .absent
-    } catch {
+    } catch is VaultKeyInvalidException {
       return .invalid
     }
   }
@@ -170,8 +192,7 @@ enum VaultKeychain {
     let status = SecItemCopyMatching(request as CFDictionary, &result)
     switch status {
     case errSecSuccess:
-      guard let data = result as? Data else { throw VaultKeychainException(status) }
-      guard data.count == keyLength else { throw VaultKeychainException(errSecDecode) }
+      guard let data = result as? Data, data.count == keyLength else { throw VaultKeyInvalidException() }
       return data
     case errSecItemNotFound:
       throw VaultKeyMissingException()

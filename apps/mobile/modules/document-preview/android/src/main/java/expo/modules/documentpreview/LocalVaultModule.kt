@@ -63,6 +63,9 @@ class LocalVaultModule : Module() {
       }
     }
 
+    // Only iOS frameworks leave copies in a separate temporary directory.
+    AsyncFunction("clearTemporaryFiles") { }
+
     // Android backup exclusions are declared in the manifest rules generated at prebuild.
     AsyncFunction("excludeFromBackup") { _: List<String> -> }
   }

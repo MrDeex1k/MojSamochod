@@ -16,8 +16,11 @@ public class DocumentPreviewModule: Module {
 
       let bounds = page.bounds(for: .mediaBox)
       guard bounds.width > 0, bounds.height > 0 else { throw PreviewError.invalidDocument }
-      let ratio = min(1600 / bounds.width, 1600 / bounds.height)
-      let image = page.thumbnail(of: CGSize(width: bounds.width * ratio, height: bounds.height * ratio), for: .mediaBox)
+      // The media box ignores page rotation, while the thumbnail is drawn rotated.
+      let isSideways = page.rotation % 180 != 0
+      let size = isSideways ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
+      let ratio = min(1600 / size.width, 1600 / size.height)
+      let image = page.thumbnail(of: CGSize(width: size.width * ratio, height: size.height * ratio), for: .mediaBox)
       guard let data = image.pngData() else { throw PreviewError.invalidDocument }
       let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("document-previews")
       try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)

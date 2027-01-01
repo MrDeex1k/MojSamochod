@@ -27,6 +27,10 @@ class MaterialNavigationModule : Module() {
 
 class MaterialRailView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   private val onSelect by EventDispatcher()
+  // React Native ignores layout requests from native children, so menu and indicator changes
+  // made after the first layout would otherwise keep their stale bounds. A getter is required
+  // because the superclass constructor already requests layout.
+  override val shouldUseAndroidLayout: Boolean get() = true
   private val rail = NavigationRailView(ContextThemeWrapper(context, com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar))
   var selectedIndex = 0
     set(value) { field = value; if (rail.menu.size() > value && value >= 0) rail.menu.getItem(value).isChecked = true }

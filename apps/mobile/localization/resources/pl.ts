@@ -286,7 +286,6 @@ export const pl = {
     modelPlaceholder: "np. Corolla",
     photoAction: "Dodaj zdjęcie",
     photoChangeAction: "Zmień",
-    photoDenied: "Zezwól na dostęp do galerii w ustawieniach systemu, aby wybrać zdjęcie pojazdu.",
     photoError:
       "Nie udało się przygotować wybranego zdjęcia. Wybierz inne albo kontynuuj bez niego.",
     photoLabel: "Zdjęcie pojazdu",

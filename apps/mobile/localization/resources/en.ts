@@ -282,7 +282,6 @@ export const en = {
     modelPlaceholder: "e.g. Corolla",
     photoAction: "Add photo",
     photoChangeAction: "Change",
-    photoDenied: "Allow gallery access in system settings to select a vehicle photo.",
     photoError:
       "The selected photo could not be prepared. Choose another photo or continue without it.",
     photoLabel: "Vehicle photo",

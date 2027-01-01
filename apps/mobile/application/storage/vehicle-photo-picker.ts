@@ -1,6 +1,5 @@
 export type VehiclePhotoSelectionResult =
   | Readonly<{ kind: "cancelled" }>
-  | Readonly<{ kind: "denied" }>
   | Readonly<{
       kind: "selected";
       mimeType: "image/jpeg";

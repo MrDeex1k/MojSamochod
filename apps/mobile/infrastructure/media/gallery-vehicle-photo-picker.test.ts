@@ -32,6 +32,11 @@ jest.mock("expo-file-system", () => ({
   },
 }));
 
+const mockClearTemporaryFiles = jest.fn(async () => undefined);
+jest.mock("@/infrastructure/storage/local-vault", () => ({
+  clearTemporaryFiles: () => mockClearTemporaryFiles(),
+}));
+
 const mockRequestPermission = jest.fn();
 const mockLaunchImageLibrary = jest.fn();
 const mockManipulate = jest.fn();
@@ -58,17 +63,28 @@ describe("GalleryVehiclePhotoPicker", () => {
     mockOwner = undefined;
     mockDeletedCopies.length = 0;
     mockPendingResult.mockResolvedValue(null);
-    mockRequestPermission.mockResolvedValue({ granted: true });
     mockManipulate.mockResolvedValue({ uri: "file:///processed.jpg" });
   });
 
-  it("returns denied without opening the gallery when permission is missing", async () => {
-    mockRequestPermission.mockResolvedValue({ granted: false });
+  it("opens the iOS picker without requesting access to the photo library", async () => {
+    mockLaunchImageLibrary.mockResolvedValue({ assets: [], canceled: true });
+    await new GalleryVehiclePhotoPicker().select("setup");
+    expect(mockRequestPermission).not.toHaveBeenCalled();
+    expect(mockLaunchImageLibrary).toHaveBeenCalledTimes(1);
+  });
 
-    await expect(new GalleryVehiclePhotoPicker().select("setup")).resolves.toEqual({
-      kind: "denied",
+  it("clears the original left by the iOS picker after processing, without failing the selection", async () => {
+    mockLaunchImageLibrary.mockResolvedValue({
+      assets: [{ height: 100, uri: "file:///selected.jpg", width: 100 }],
+      canceled: false,
     });
-    expect(mockLaunchImageLibrary).not.toHaveBeenCalled();
+    mockClearTemporaryFiles.mockRejectedValueOnce(new Error("I/O error"));
+    await expect(new GalleryVehiclePhotoPicker().select("setup")).resolves.toMatchObject({
+      kind: "selected",
+    });
+    expect(mockClearTemporaryFiles.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mockManipulate.mock.invocationCallOrder[0]!,
+    );
   });
 
   it("uses Android's selected-file grant without requesting library access", async () => {

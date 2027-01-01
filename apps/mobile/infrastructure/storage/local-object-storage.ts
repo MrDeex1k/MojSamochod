@@ -282,4 +282,7 @@ export const transientFileDirectories = [
   "DocumentPicker",
   "ImagePicker",
   "ImageManipulator",
+  // Disk caches of expo-image on iOS and Android, written by releases that did not disable them.
+  "com.hackemist.SDImageCache",
+  "image_manager_disk_cache",
 ] as const;

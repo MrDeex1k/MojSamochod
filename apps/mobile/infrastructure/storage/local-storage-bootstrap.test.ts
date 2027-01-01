@@ -78,6 +78,7 @@ class Harness {
   readonly files = new MemoryFileSystem();
   keys: Record<VaultKeyKind, KeyValue> = { database: undefined, files: undefined };
   locked = false;
+  keyReadFailure: Error | null = null;
   cipherVersion = "4.17.0 community";
   failExport: Error | null = null;
   dropRowOnExport = false;
@@ -111,7 +112,9 @@ class Harness {
       if (!value || value.key !== this.keys.files) return null;
       return { byteSize: value.plaintext.byteLength, sha256: digest(value.plaintext) };
     },
+    clearTemporaryFiles: async () => undefined,
     keyState: async () => {
+      if (this.keyReadFailure) throw this.keyReadFailure;
       const state = (value: KeyValue) =>
         this.locked
           ? ("locked" as const)
@@ -547,6 +550,26 @@ describe("openEncryptedStorage", () => {
     },
   );
 
+  it.each(["ERR_VAULT_KEY_UNAVAILABLE", "ERR_VAULT_KEYCHAIN"])(
+    "offers a retry instead of an erase when reading keys fails with %s",
+    async (code) => {
+      const harness = new Harness();
+      await harness.vault.createKeys(["database", "files"]);
+      const keys = { ...harness.keys };
+      const stored = { ...legacyDatabase(), key: keys.database as string };
+      harness.addDatabase("moje_auto.encrypted.db", stored);
+      harness.keyReadFailure = Object.assign(new Error("Temporary failure"), { code });
+
+      await expectFailure(harness, "unavailable");
+      expect(harness.keys).toEqual(keys);
+      expect(harness.database("moje_auto.encrypted.db")).toBe(stored);
+
+      harness.keyReadFailure = null;
+      await openEncryptedStorage(harness.dependencies());
+      expect(harness.database("moje_auto.encrypted.db")?.tables).toEqual(legacyDatabase().tables);
+    },
+  );
+
   it("never replaces a missing file key that protects encrypted files", async () => {
     const harness = new Harness();
     harness.keys.database = "key-database";
@@ -717,6 +740,7 @@ describe("openEncryptedStorage with real SQLite snapshot queries", () => {
         files.touch("document/SQLite/moje_auto.db");
         files.touch("document/SQLite/moje_auto.encrypted.db");
         const vault: LocalVaultNativeModule = {
+          clearTemporaryFiles: async () => undefined,
           createKeys: async () => undefined,
           decryptFile: async () => true,
           deleteKeys: async () => undefined,

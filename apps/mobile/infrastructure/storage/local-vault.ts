@@ -22,3 +22,8 @@ export function localVault(): LocalVaultNativeModule {
   if (!LocalVaultModule) throw new LocalVaultUnavailableError();
   return LocalVaultModule;
 }
+
+/** Removes unencrypted copies left in the system temporary directory; web has none. */
+export async function clearTemporaryFiles(): Promise<void> {
+  await LocalVaultModule?.clearTemporaryFiles();
+}
