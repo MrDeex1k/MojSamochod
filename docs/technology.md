@@ -12,7 +12,11 @@
 
 Expo uses the default orientation policy. The workspace adapts to available window space and text
 scale across rotation, split screen, and foldable displays. It displays a companion list only when
-both panes fit. See [foldable verification](./foldable-baseline-2026-11-04.md).
+both panes fit: each needs at least 320 units, scaled up with text size above 100%, plus 48 for
+gutters, in a window at least 500 units high. Otherwise one pane is shown.
+
+Resizing must not unmount record details. The open document, page, zoom, drafts, and selection
+survive folding and split-screen changes because only the companion list is added or removed.
 
 ## Current application stack
 
@@ -226,6 +230,11 @@ explicit product-scope decision.
 - Use UUIDv7 for stable record identity, but store `createdAt`, `updatedAt`, and history-entry
   `occurredAt` independently as UTC timestamps. Never derive domain time from an identifier.
 - Never delete vehicle records or documents implicitly during an upgrade.
+- Migration `0003` was deliberately edited after release: databases with duplicate document hashes
+  failed on the original. Triggers now reject new duplicates and keep historical ones. Migration
+  `0008` applies the same policy to databases that already ran the original `0003`.
+- Migrations that rebuild a table must recreate its handwritten triggers, including relation,
+  hash, and write-validation triggers.
 - Store money in minor currency units rather than floating-point values.
 - Store normalized timestamps and preserve the user's timezone where deadline semantics require it.
 - Keep odometer and fuel calculations in testable domain functions.

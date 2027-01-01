@@ -101,7 +101,7 @@ and Android phone/tablet targets, using physical devices wherever simulator beha
 
 ## Verification boundaries
 
-- Expo Go 57 supports fast UI iteration but does not validate this application's entitlements,
+- Expo Go supports fast UI iteration but does not validate this application's entitlements,
   manifest, notification channel or signing.
 - Android Expo Go has a channel-provider incompatibility with the installed notification module.
   The adapter reports it as unavailable without losing reminder data. The issue was not reproduced
