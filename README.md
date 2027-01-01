@@ -15,8 +15,8 @@ Repozytorium jest lekkim monorepo zarządzanym wyłącznie przez NUB. Obecnie za
 
 ## Aktualny stos
 
-- Expo SDK 58 (`expo` 58.0.22),
-- React Native 0.88.1,
+- Expo SDK 58 (`expo` 58.1.5),
+- React Native 0.88.2,
 - React 19.3.0,
 - NativeWind 5 release candidate,
 - Tailwind CSS 4,
