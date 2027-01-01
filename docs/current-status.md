@@ -56,7 +56,7 @@ After the 7 November upload:
 
 ## Latest verification
 
-The January 2027 results, including the native smoke-test failures, are in
+The January 2027 results, including the native smoke tests, are in
 [SDK 58 migration](sdk58-migration.md#january-2027-refresh). Keychain and Keystore failures are
 covered only by shared unit tests, and rotated PDF pages were checked with a PDFKit script rather
 than in the application. No physical device was used.

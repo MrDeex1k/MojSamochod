@@ -84,11 +84,13 @@ Expo modules and no duplicates. Expo Doctor passes 18 of 20 checks; the remainin
 the unrecognized `nub.lock` and the intentional TypeScript 7 version.
 
 Android and iOS Release QA builds succeed, the latter with Xcode 27.3. The native smoke test passes
-on Pixel Tablet (Android 17), iPad (A16) and a clean iPhone 18 Pro (iOS 27.3). It also passed on
-Pixel 9 after the dependency refresh, before the storage fixes. It fails while filling the fuel
-capacity field on iPhone Duo and on a previously used iPhone 18 Pro simulator. On the latter the
-software keyboard appears after the test's dismiss tap and covers the field; manual dismissal
-works. The iPhone Duo cause is not confirmed.
+on Pixel Tablet (Android 17), iPad (A16), iPhone 18 Pro and iPhone Duo (iOS 27.3). It also passed on
+Pixel 9 after the dependency refresh, before the storage fixes.
+
+Earlier failures on the two iPhones came from the test, not the application. On iPhone 18 Pro it
+tapped to dismiss the keyboard before the keyboard appeared. On iPhone Duo it tried to fill a field
+of which only a sliver was visible at the screen edge. The test now waits for the keyboard and
+scrolls such fields into view. Creating a vehicle by hand on iPhone Duo also works, including a restart.
 
 React Native, React, Reanimated, Worklets, Gesture Handler and DateTimePicker stay on the
 versions supported by SDK 58.
