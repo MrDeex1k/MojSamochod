@@ -26,6 +26,13 @@ cloud synchronization. This does not imply that platform diagnostics, store beta
 OS backups or every transitive SDK have been exhaustively network-audited. Review those boundaries
 before publishing privacy declarations; do not claim that no bytes ever leave the device.
 
+## Local encryption
+
+Records and managed files are encrypted with keys bound to the device, as described in
+[Technology](./technology.md#encrypted-local-storage). Losing, resetting or replacing the device
+makes them unrecoverable. The application offers to erase unreadable data only when the keys are
+confirmed missing, damaged or mismatched; a temporary key failure offers a retry.
+
 ## Media access
 
 - Vehicle photos come only from the gallery. Camera and microphone permissions are disabled in

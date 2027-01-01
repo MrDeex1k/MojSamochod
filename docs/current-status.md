@@ -1,11 +1,7 @@
 # Current project status
 
-Status as of 7 November 2026. Latest upload uses application source from `main` at `def27d5`,
-with the iOS build counter advanced to `7`. It includes merged audit
-PRs [#23](https://github.com/MrDeex1k/MojSamochod/pull/23),
-[#24](https://github.com/MrDeex1k/MojSamochod/pull/24),
-[#25](https://github.com/MrDeex1k/MojSamochod/pull/25), and
-[#26](https://github.com/MrDeex1k/MojSamochod/pull/26).
+Status as of 1 January 2027. The latest App Store Connect upload, iOS 0.8.2 (7), was built from
+`def27d5` on 7 November 2026 and does not contain the later changes listed below.
 
 ## Application on main
 
@@ -14,14 +10,15 @@ service history, refuelling and consumption calculations, insurance and inspecti
 and optional local notifications using the timezone retained when a deadline is saved.
 Polish and English are supported, with English as the fallback language.
 
-SQLite and Drizzle store records and file metadata. Vehicle photos come from the gallery;
+SQLite and Drizzle store records and file metadata. The database and managed files are encrypted
+with device-bound keys; see [encrypted local storage](technology.md#encrypted-local-storage). Vehicle photos come from the gallery;
 PDF, JPEG, and PNG documents can be imported and previewed inside the app. Confirmed data erasure
 removes application records, managed file copies, and owned notifications while preserving
 original gallery and provider files. JSON v4 remains an internal contract; there is no user-facing
 database export, import, backup, or restore. See [product scope](product-scope.md) and
 [privacy and permissions](privacy-and-permissions.md).
 
-The application uses Expo 58.0.22 and React Native 0.88.1. Native configuration declares version
+The application uses Expo 58.1.5 and React Native 0.88.2. Native configuration declares version
 0.8.2, iOS build 7, and Android version code 1. The latest App Store Connect upload is
 iOS 0.8.2 (7), accepted on 7 November and reported as processing by Apple. TestFlight availability
 and installation of the uploaded build are not yet verified. The user explicitly requested skipping
@@ -46,7 +43,28 @@ the physical-device start check after automation failed. No public store release
   native build and release documentation. See [native QA builds](native-qa-builds.md)
   and [Xcode project preparation](xcode-json-project-format.md).
 
-## Verification at integration
+After the 7 November upload:
+
+- [#27](https://github.com/MrDeex1k/MojSamochod/pull/27): data-integrity and workspace-performance
+  audit fixes.
+- [#28](https://github.com/MrDeex1k/MojSamochod/pull/28) and
+  [#29](https://github.com/MrDeex1k/MojSamochod/pull/29): web and native smoke tests.
+- [#30](https://github.com/MrDeex1k/MojSamochod/pull/30): encryption of the database and managed files.
+- January dependency refresh and storage fixes: no plaintext image cache, cleanup of iOS picker
+  originals, retry for temporary key failures, photo selection without library access on iOS,
+  corrected Android tablet navigation rail, and full-resolution rotated PDF pages on iOS.
+
+## Latest verification
+
+The January 2027 results, including the native smoke-test failures, are in
+[SDK 58 migration](sdk58-migration.md#january-2027-refresh). Keychain and Keystore failures are
+covered only by shared unit tests, and rotated PDF pages were checked with a PDFKit script rather
+than in the application. No physical device was used.
+
+Known minor findings remain open: main database files are deleted before their WAL sidecars, ISO
+dates are sorted with `localeCompare`, and a document preview may race with the release of the same file.
+
+## Verification at the November integration
 
 On 7 November, `nub run check` passed on the final rebased application tree, which matches
 `8630435`: lint, formatting, 9 native tooling tests, Expo autolinking checks (28 Apple and 27 Android

@@ -2,7 +2,7 @@
 
 ## Implementation boundary
 
-The current implementation uses `expo-notifications` 57.0.16 with Expo 57.0.19. Installation and
+The current implementation uses `expo-notifications` 58.1.12 with Expo 58.1.5. Installation and
 dependency updates use NUB and SFW.
 
 `ReminderNotifications` is an application-level port; `NativeReminderNotifications` implements

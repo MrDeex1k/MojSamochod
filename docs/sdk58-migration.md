@@ -2,11 +2,11 @@
 
 ## Version contract
 
-The current version contract pins Expo 58.0.22, React Native 0.88.1, and React 19.3.0.
+The current version contract pins Expo 58.1.5, React Native 0.88.2, and React 19.3.0.
 React Native 0.88 now uses its stable release rather than a release candidate. Apple
 dependency integration uses experimental Swift Package Manager support.
 Expo libraries follow SDK 58's bundled native version set. Node 24.18.0,
-the repository's NUB version, and TypeScript 7.0.2 remain intentional choices.
+the repository's NUB version, and TypeScript 7.1.2 remain intentional choices.
 
 ## Native preparation
 
@@ -27,9 +27,11 @@ Native preparation now fingerprints the mobile dependency manifest as well as
 app configuration, ensuring dependency changes trigger template regeneration.
 Safe Area Context 5.10.1 now supplies its own manifest, so the former local
 manifest patch is removed. A smaller header-only patch guards its edge/mode
-declarations against repeated Clang imports. React Native CSS needs a lazy `AssetRegistry` export
-forwarder for React Native 0.88; both installed wrapper variants are covered by
-a regression test that failed before the patch and passes afterward.
+declarations against repeated Clang imports. The former React Native CSS patch for
+`AssetRegistry` is removed because 4.0.0-rc.1 contains the fix.
+
+Screens 4.31.0 publishes its own `Package.swift`. The Screens patch must modify that file;
+creating it as a new file concatenates both manifests and breaks iOS package resolution.
 
 Install dependencies with `nub run deps:install`. NUB applies the checked-in
 dependency patches through Socket Firewall; the dependency cooling period is
@@ -74,6 +76,24 @@ SwiftPM compatibility patches are described in [dependency patches](../patches/R
 Review them when upgrading either framework; they are tied to these prerelease versions.
 
 ## Verification
+
+### January 2027 refresh
+
+On January 1, 2027, `nub run check` passes 88 suites and 660 tests, with 28 Apple and 27 Android
+Expo modules and no duplicates. Expo Doctor passes 18 of 20 checks; the remaining diagnostics are
+the unrecognized `nub.lock` and the intentional TypeScript 7 version.
+
+Android and iOS Release QA builds succeed, the latter with Xcode 27.3. The native smoke test passes
+on Pixel Tablet (Android 17), iPad (A16) and a clean iPhone 18 Pro (iOS 27.3). It also passed on
+Pixel 9 after the dependency refresh, before the storage fixes. It fails while filling the fuel
+capacity field on iPhone Duo and on a previously used iPhone 18 Pro simulator. On the latter the
+software keyboard appears after the test's dismiss tap and covers the field; manual dismissal
+works. The iPhone Duo cause is not confirmed.
+
+React Native, React, Reanimated, Worklets, Gesture Handler and DateTimePicker stay on the
+versions supported by SDK 58.
+
+### October 2026 migration
 
 The project check covers lint, formatting, native autolinking duplicates, TypeScript,
 Drizzle migration consistency, and Jest. The October 17 run passes 72 suites and 474 tests.

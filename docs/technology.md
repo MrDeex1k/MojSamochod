@@ -90,7 +90,8 @@ The agreed racing-green, warm-ivory, and graphite palette and its alias rules ar
   NativeWind 5 and React Native CSS preview stack.
 - Third-party components do not receive NativeWind `className` behavior automatically. The shared
   `expo-image` adapter maps `className` to the native `style` prop instead of relying on unsupported
-  passthrough.
+  passthrough. It also fixes `cachePolicy` to `memory`, because images may be decrypted vault views.
+  Import images through this adapter, never from `expo-image` directly.
 - Expo Doctor is required after Expo, native configuration, or dependency changes. React Doctor is
   required after React component changes.
 - Release builds, signing and store submission run locally on the publisher's MacBook. The current
@@ -172,11 +173,32 @@ exposes those records without storing derived consumption values.
 
 Reminder-domain rules, a vehicle-owned SQLite table and application services retain one current
 deadline per vehicle and kind. The internal JSON v4 manifest includes reminder source data without
-device notification state. `expo-notifications` 57.0.16 sits behind an application port with explicit
+device notification state. `expo-notifications` 58.1.12 sits behind an application port with explicit
 permission handling, an Android channel and one-shot absolute-time scheduling. The local-only
 configuration removes the APNs entitlement introduced by the default plugin. Schedule
 reconciliation and localized UI are implemented. See
 [local-reminder-notifications.md](local-reminder-notifications.md).
+
+## Encrypted local storage
+
+The SQLite database uses SQLCipher through the patched `expo-sqlite`. Managed photos and documents
+are AES-256-GCM envelopes in the application's `vault` directory. The local `document-preview`
+module owns both keys: iOS keeps them in the device-only Keychain, and Android wraps them with a
+non-exportable Keystore key. Key bytes never reach JavaScript. Encrypted data is excluded from
+system backup and device transfer because the keys cannot leave the device.
+
+Viewing a file writes a short-lived plaintext copy to the cache. Startup removes leftovers.
+
+Storage startup fails closed and distinguishes three cases:
+
+| Failure       | Meaning                                                                 | User action                 |
+| ------------- | ----------------------------------------------------------------------- | --------------------------- |
+| `locked`      | The device has not been unlocked yet.                                   | Retry                       |
+| `unavailable` | A key or the database cannot be opened right now, for an unknown cause. | Retry                       |
+| `keys-lost`   | The key is missing, damaged, or does not match existing data.           | Erase after a confirmation. |
+
+Native code reports a key as invalid only for proven permanent damage. Any other error must stay
+`unavailable`, so a temporary Keychain or Keystore failure never leads to an erase prompt.
 
 ## Planned capabilities and open selections
 
