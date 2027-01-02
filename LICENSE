@@ -18,8 +18,15 @@ The following limited exceptions apply:
 1. Rights that must be granted under the GitHub Terms of Service solely as a
    result of hosting this repository on GitHub.
 2. Uses that cannot lawfully be restricted under applicable law.
-3. The limited permission described in CONTRIBUTING.md to prepare and submit a
-   proposed contribution to this repository, subject to CLA.md.
+3. You may download, build, and run the Materials, and modify them as needed for
+   diagnosis, only in your own local environment and only to prepare and submit
+   a bug report, vulnerability report, or other feedback about this project
+   through the channels listed in CONTRIBUTING.md. You may include short
+   excerpts in that report. This permission does not allow any other use, or
+   publishing or distributing the Materials, builds, or modified versions. It
+   ends when the report is completed or abandoned.
+4. Collaborators invited to this repository by the copyright owner may use and
+   modify the Materials as needed to perform work requested by the owner.
 
 Third-party software, assets, names, and other materials remain subject to
 their respective licenses and rights. This notice does not grant rights that
