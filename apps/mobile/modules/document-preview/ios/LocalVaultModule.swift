@@ -79,12 +79,10 @@ public class LocalVaultModule: Module {
       for entry in entries where !entry.lastPathComponent.hasPrefix("com.apple.") {
         do {
           try manager.removeItem(at: entry)
-        } catch let error as CocoaError where error.code == .fileNoSuchFile {
-          // The system may have removed the entry already; keep clearing the others.
-        } catch let error as POSIXError where error.code == .ENOENT {
-          // Same race surfaced as a POSIX error.
         } catch {
-          failure = error
+          // The system may have removed the entry already; keep clearing the others. A missing
+          // file inside a directory raises the same error, so check whether the entry remains.
+          if manager.fileExists(atPath: entry.path) { failure = error }
         }
       }
       if let failure { throw failure }

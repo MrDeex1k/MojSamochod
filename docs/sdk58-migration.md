@@ -81,13 +81,14 @@ Review them when upgrading either framework; they are tied to these prerelease v
 
 ### January 2027 refresh
 
-On January 1, 2027, `nub run check` passes 88 suites and 660 tests, with 28 Apple and 27 Android
+On January 2, 2027, `nub run check` passes 89 suites and 663 tests, with 28 Apple and 27 Android
 Expo modules and no duplicates. Expo Doctor passes 18 of 20 checks; the remaining diagnostics are
 the unrecognized `nub.lock` and the intentional TypeScript 7 version.
 
 Android and iOS Release QA builds succeed, the latter with Xcode 27.3. The native smoke test passes
 on Pixel Tablet (Android 17), iPad (A16), iPhone 18 Pro and iPhone Duo (iOS 27.3). It also passed on
-Pixel 9 after the dependency refresh, before the storage fixes.
+Pixel 9 after the dependency refresh, before the storage fixes. After the final storage changes on
+January 2, it was repeated on Pixel Tablet and iPhone 18 Pro only.
 
 Earlier failures on the two iPhones came from the test, not the application. On iPhone 18 Pro it
 tapped to dismiss the keyboard before the keyboard appeared. On iPhone Duo it tried to fill a field

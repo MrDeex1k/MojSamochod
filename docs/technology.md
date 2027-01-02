@@ -95,7 +95,8 @@ The agreed racing-green, warm-ivory, and graphite palette and its alias rules ar
 - Third-party components do not receive NativeWind `className` behavior automatically. The shared
   `expo-image` adapter maps `className` to the native `style` prop instead of relying on unsupported
   passthrough. It also fixes `cachePolicy` to `memory`, because images may be decrypted vault views.
-  Import images through this adapter, never from `expo-image` directly.
+  Render images through this adapter, never with `expo-image` directly. Storage cleanup may import
+  `expo-image` only to clear its caches.
 - Expo Doctor is required after Expo, native configuration, or dependency changes. React Doctor is
   required after React component changes.
 - Release builds, signing and store submission run locally on the publisher's MacBook. The current
