@@ -1,3 +1,5 @@
+import { Image as ExpoImage } from "expo-image";
+
 import DocumentPreview from "@/modules/document-preview/src/DocumentPreviewModule";
 import { EraseAllData } from "@/application/storage/erase-all-data";
 import { LocalEraseDataStorage } from "@/infrastructure/storage/local-erase-data-storage";
@@ -41,6 +43,7 @@ import {
   LocalObjectStorage,
   cleanTransientDocumentFiles,
 } from "@/infrastructure/storage/local-object-storage";
+import { clearTemporaryFiles } from "@/infrastructure/storage/local-vault";
 import { SystemClock } from "@/infrastructure/time/system-clock";
 
 import { ApplicationRuntime } from "@/application/lifecycle/application-runtime";
@@ -93,6 +96,11 @@ export function createApplicationServices(database: AppDatabase) {
     recover: (ready) =>
       runtime.operations.track(async () => {
         cleanTransientDocumentFiles(await photoPicker.recoverBeforeCleanup());
+        // Retried at the next start; leftovers must not block usable records.
+        await Promise.all([
+          ExpoImage.clearDiskCache().catch(() => undefined),
+          clearTemporaryFiles().catch(() => undefined),
+        ]);
         return managedFiles.reconcile(ready);
       }),
     startSchedule: () => startReminderScheduleLifecycle(reminderSchedule, appI18n),

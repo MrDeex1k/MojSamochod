@@ -17,9 +17,6 @@ cream and a small orange accent. No lettering or vehicle manufacturer logo is us
   The native splash screen also reuses this transparent car artwork on `#010101`.
   Its 288pt image canvas includes the safe space, making the visible car about
   150pt wide and centered without a square background.
-- `previews/`: native Icon Composer renderer output for design generations 26 and
-  27, covering Default, Dark, ClearLight, ClearDark, TintedLight and TintedDark.
-  These are design previews, not screenshots from physical devices.
 
 Expo configuration in `../../app.json` references the platform assets. Changing
 launcher icons requires a new native build; Expo Go cannot verify this integration.
@@ -48,8 +45,9 @@ render a preview using the bundled tool:
   --design-generation 27
 ```
 
-Repeat with generation `26` and the other rendition names to review all supported
-appearances. System tint and wallpaper can change the final appearance.
+Repeat with generation `26` and the other renditions (Default, ClearLight, ClearDark,
+TintedLight and TintedDark) to review all supported appearances. Keep the output outside
+the repository. System tint and wallpaper can change the final appearance.
 
 Before release, inspect the installed launcher icon on iPhone, iPad and Android,
 including Android's circular and rounded-square masks. Renderer output and asset

@@ -12,7 +12,11 @@
 
 Expo uses the default orientation policy. The workspace adapts to available window space and text
 scale across rotation, split screen, and foldable displays. It displays a companion list only when
-both panes fit. See [foldable verification](./foldable-baseline-2026-11-04.md).
+both panes fit: each needs at least 320 units, scaled up with text size above 100%, plus 48 for
+gutters, in a window at least 500 units high. Otherwise one pane is shown.
+
+Resizing must not unmount record details. The open document, page, zoom, drafts, and selection
+survive folding and split-screen changes because only the companion list is added or removed.
 
 ## Current application stack
 
@@ -22,33 +26,34 @@ transitive versions; Git ignores that file.
 
 | Area                  | Current choice                                                                | Role                                                                        |
 | --------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Application framework | Expo SDK 58 (`expo` 58.1.4)                                                   | Cross-platform runtime, native modules, and development workflow.           |
+| Application framework | Expo SDK 58 (`expo` 58.1.5)                                                   | Cross-platform runtime, native modules, and development workflow.           |
 | UI runtime            | React Native 0.88.2 and React 19.3.0                                          | Shared Android phone/tablet, iOS, and iPadOS application code.              |
 | Language              | TypeScript 7.1.2                                                              | Static typing for application and domain code.                              |
-| Navigation            | Expo Router 58.1.1                                                            | File-based navigation and typed routes.                                     |
-| Styling               | NativeWind 5.0.0-rc.0, Tailwind CSS 4.3.5, `react-native-css` 3.1.0-rc.0      | Shared utility styling and CSS interoperability.                            |
+| Navigation            | Expo Router 58.1.2                                                            | File-based navigation and typed routes.                                     |
+| Styling               | NativeWind 5.0.0-rc.2, Tailwind CSS 4.3.5, `react-native-css` 4.0.0-rc.1      | Shared utility styling and CSS interoperability.                            |
 | Animation runtime     | React Native Reanimated 4.7.1 and React Native Worklets 0.13.3                | Performant native-thread interaction and motion where justified.            |
 | Gestures              | React Native Gesture Handler 3.3.0                                            | Platform-aware touch interactions.                                          |
 | System appearance     | Expo System UI 58.0.7                                                         | Applies the dark interface style consistently on Android.                   |
-| Unit/component tests  | Jest 30.5.2, Jest Expo 58.0.17, React Native Testing Library 14.1.1           | Tests pure logic and user-visible component behavior.                       |
-| Local database        | Expo SQLite 58.0.19 and Drizzle ORM 0.45.4                                    | Persistent SQLite access and typed queries.                                 |
+| Unit/component tests  | Jest 30.5.2, Jest Expo 58.0.18, React Native Testing Library 14.2.0           | Tests pure logic and user-visible component behavior.                       |
+| Local database        | Expo SQLite 58.0.20 and Drizzle ORM 0.45.4                                    | Persistent SQLite access and typed queries.                                 |
 | Database migrations   | Drizzle Kit 0.31.11                                                           | Generates reviewable SQL migrations bundled with the application.           |
 | Record identifiers    | UUID 14.0.3 and Expo Crypto 58.0.9                                            | UUIDv7 generation backed by native secure randomness.                       |
 | Document import       | Expo Document Picker 58.0.5                                                   | Native PDF/JPEG/PNG selection with platform-granted file access.            |
 | In-app PDF preview    | Local `document-preview` Expo module, PDFKit/PdfRenderer and Expo File System | Bounded internal preview of one managed PDF; no outbound export or sharing. |
 
-NativeWind 5 is intentionally a release candidate dependency. Its compatibility with the active Expo SDK
+NativeWind 5 is intentionally a release candidate dependency. Upgrade NativeWind and `react-native-css`
+together: each NativeWind candidate pins one exact engine version as its peer. Its compatibility with the active Expo SDK
 must be rechecked before SDK upgrades and before a production release.
 
 Compatible dependencies were refreshed for SDK 58 without changing the Node pin or NUB pin. Keep
 the `lightningcss` 1.30.1 override: the
 [NativeWind v5 installation guide](https://www.nativewind.dev/v5/getting-started/installation)
 still requires it to avoid CSS deserialization failures. React/RN and native modules follow the
-installed Expo compatibility matrix; Jest 30 matches the Jest 30 internals of `jest-expo` 58.0.17.
+installed Expo compatibility matrix; Jest 30 matches the Jest 30 internals of `jest-expo` 58.0.18.
 Newer registry versions alone are not a reason to bypass SDK compatibility.
 
 Versioned `packageExtensions` give Expo Linking, Expo Constants, Expo File System and Expo DOM WebView
-the same Expo Modules Core dependency used by the installed Expo SDK (currently 58.2.3).
+the same Expo Modules Core dependency used by the installed Expo SDK (currently 58.2.4).
 Update these entries when the SDK's core dependency changes, then run `native:check` to
 confirm that Apple and Android autolinking have no duplicate native modules.
 The root overrides keep Expo Asset, Modules Core, and Modules JSI on the versions used by the
@@ -89,7 +94,9 @@ The agreed racing-green, warm-ivory, and graphite palette and its alias rules ar
   NativeWind 5 and React Native CSS preview stack.
 - Third-party components do not receive NativeWind `className` behavior automatically. The shared
   `expo-image` adapter maps `className` to the native `style` prop instead of relying on unsupported
-  passthrough.
+  passthrough. It also fixes `cachePolicy` to `memory`, because images may be decrypted vault views.
+  Render images through this adapter, never with `expo-image` directly. Storage cleanup may import
+  `expo-image` only to clear its caches.
 - Expo Doctor is required after Expo, native configuration, or dependency changes. React Doctor is
   required after React component changes.
 - Release builds, signing and store submission run locally on the publisher's MacBook. The current
@@ -171,11 +178,32 @@ exposes those records without storing derived consumption values.
 
 Reminder-domain rules, a vehicle-owned SQLite table and application services retain one current
 deadline per vehicle and kind. The internal JSON v4 manifest includes reminder source data without
-device notification state. `expo-notifications` 57.0.16 sits behind an application port with explicit
+device notification state. `expo-notifications` 58.1.12 sits behind an application port with explicit
 permission handling, an Android channel and one-shot absolute-time scheduling. The local-only
 configuration removes the APNs entitlement introduced by the default plugin. Schedule
 reconciliation and localized UI are implemented. See
 [local-reminder-notifications.md](local-reminder-notifications.md).
+
+## Encrypted local storage
+
+The SQLite database uses SQLCipher through the patched `expo-sqlite`. Managed photos and documents
+are AES-256-GCM envelopes in the application's `vault` directory. The local `document-preview`
+module owns both keys: iOS keeps them in the device-only Keychain, and Android wraps them with a
+non-exportable Keystore key. Key bytes never reach JavaScript. Encrypted data is excluded from
+system backup and device transfer because the keys cannot leave the device.
+
+Viewing a file writes a short-lived plaintext copy to the cache. Startup removes leftovers.
+
+Storage startup fails closed and distinguishes three cases:
+
+| Failure       | Meaning                                                                 | User action                 |
+| ------------- | ----------------------------------------------------------------------- | --------------------------- |
+| `locked`      | The device has not been unlocked yet.                                   | Retry                       |
+| `unavailable` | A key or the database cannot be opened right now, for an unknown cause. | Retry                       |
+| `keys-lost`   | The key is missing, damaged, or does not match existing data.           | Erase after a confirmation. |
+
+Native code reports a key as invalid only for proven permanent damage. Any other error must stay
+`unavailable`, so a temporary Keychain or Keystore failure never leads to an erase prompt.
 
 ## Planned capabilities and open selections
 
@@ -203,6 +231,11 @@ explicit product-scope decision.
 - Use UUIDv7 for stable record identity, but store `createdAt`, `updatedAt`, and history-entry
   `occurredAt` independently as UTC timestamps. Never derive domain time from an identifier.
 - Never delete vehicle records or documents implicitly during an upgrade.
+- Migration `0003` was deliberately edited after release: databases with duplicate document hashes
+  failed on the original. Triggers now reject new duplicates and keep historical ones. Migration
+  `0008` applies the same policy to databases that already ran the original `0003`.
+- Migrations that rebuild a table must recreate its handwritten triggers, including relation,
+  hash, and write-validation triggers.
 - Store money in minor currency units rather than floating-point values.
 - Store normalized timestamps and preserve the user's timezone where deadline semantics require it.
 - Keep odometer and fuel calculations in testable domain functions.
@@ -223,7 +256,7 @@ archive containing binaries remains production-hardening work.
 
 ### Native development on SDK 58
 
-The current contract is Expo 58.1.1 and stable React Native 0.88.1. NativeWind and React Native CSS
+The current contract is Expo 58.1.5 and stable React Native 0.88.2. NativeWind and React Native CSS
 still use preview releases. Use the application's own native builds, including its local
 document-preview module. Rebuild after native dependency changes; Expo Go does not verify the
 application's native integration.

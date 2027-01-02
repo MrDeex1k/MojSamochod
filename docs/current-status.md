@@ -1,11 +1,7 @@
 # Current project status
 
-Status as of 7 November 2026. Latest upload uses application source from `main` at `def27d5`,
-with the iOS build counter advanced to `7`. It includes merged audit
-PRs [#23](https://github.com/MrDeex1k/MojSamochod/pull/23),
-[#24](https://github.com/MrDeex1k/MojSamochod/pull/24),
-[#25](https://github.com/MrDeex1k/MojSamochod/pull/25), and
-[#26](https://github.com/MrDeex1k/MojSamochod/pull/26).
+Status as of 1 January 2027. The latest App Store Connect upload, iOS 0.8.2 (7), was built from
+`def27d5` on 7 November 2026 and does not contain the later changes listed below.
 
 ## Application on main
 
@@ -14,14 +10,15 @@ service history, refuelling and consumption calculations, insurance and inspecti
 and optional local notifications using the timezone retained when a deadline is saved.
 Polish and English are supported, with English as the fallback language.
 
-SQLite and Drizzle store records and file metadata. Vehicle photos come from the gallery;
+SQLite and Drizzle store records and file metadata. The database and managed files are encrypted
+with device-bound keys; see [encrypted local storage](technology.md#encrypted-local-storage). Vehicle photos come from the gallery;
 PDF, JPEG, and PNG documents can be imported and previewed inside the app. Confirmed data erasure
 removes application records, managed file copies, and owned notifications while preserving
 original gallery and provider files. JSON v4 remains an internal contract; there is no user-facing
 database export, import, backup, or restore. See [product scope](product-scope.md) and
 [privacy and permissions](privacy-and-permissions.md).
 
-The application uses Expo 58.0.22 and React Native 0.88.1. Native configuration declares version
+The application uses Expo 58.1.5 and React Native 0.88.2. Native configuration declares version
 0.8.2, iOS build 7, and Android version code 1. The latest App Store Connect upload is
 iOS 0.8.2 (7), accepted on 7 November and reported as processing by Apple. TestFlight availability
 and installation of the uploaded build are not yet verified. The user explicitly requested skipping
@@ -31,13 +28,14 @@ the physical-device start check after automation failed. No public store release
 ## Integrated changes
 
 - `6e1088b`: adaptive foldable layouts, following the Android Material controls and shared
-  phone/tablet navigation work. See the [foldable verification report](foldable-baseline-2026-11-04.md).
+  phone/tablet navigation work.
 - `12d621f`, audit sections 1–4: safer application/database shutdown and erasure, stricter domain
   and stored-data contracts, stable document pagination and search, and recoverable managed-file
-  operations. See the [remediation report](audit-sections-1-4.md), including migration compatibility.
+  operations. Migration compatibility is described in
+  [data safety requirements](technology.md#data-safety-requirements).
 - `ade7a78`, sections 5–8: guarded form submissions, timestamp preservation, serialized document
   writes, cleanup failure handling, precise refuelling prices and overflow reporting, and reliable
-  reminder reconciliation. See the [remediation report](audit-sections-5-8.md).
+  reminder reconciliation.
 - `741a897`, sections 9–12: invalidation after in-flight reads, shared pagination requests,
   preservation of loaded refuelling ranges, split-view Back behavior, navigation guard cleanup,
   Android accessibility descriptions, alert dismissal isolation, and localized exact formatting.
@@ -46,23 +44,26 @@ the physical-device start check after automation failed. No public store release
   native build and release documentation. See [native QA builds](native-qa-builds.md)
   and [Xcode project preparation](xcode-json-project-format.md).
 
-## Verification at integration
+After the 7 November upload:
 
-On 7 November, `nub run check` passed on the final rebased application tree, which matches
-`8630435`: lint, formatting, 9 native tooling tests, Expo autolinking checks (28 Apple and 27 Android
-modules without duplicates), TypeScript, Drizzle checks, and 83 application suites / 566 tests.
-React Doctor 0.9.22 reported 100/100 with no findings in the final PR's changed scope; this is not
-a full-codebase score. Socket checks passed on all three updated PR heads before merging.
+- [#27](https://github.com/MrDeex1k/MojSamochod/pull/27): data-integrity and workspace-performance
+  audit fixes.
+- [#28](https://github.com/MrDeex1k/MojSamochod/pull/28) and
+  [#29](https://github.com/MrDeex1k/MojSamochod/pull/29): web and native smoke tests.
+- [#30](https://github.com/MrDeex1k/MojSamochod/pull/30): encryption of the database and managed files.
+- January dependency refresh and storage fixes: no plaintext image cache, cleanup of iOS picker
+  originals, retry for temporary key failures, photo selection without library access on iOS,
+  corrected Android tablet navigation rail, and full-resolution rotated PDF pages on iOS.
 
-Expo Doctor 1.21.6 passed 18/20 checks. It does not recognize the ignored local `nub.lock`, and
-reports differences from the SDK-recommended package versions, including the intentional TypeScript
-7.0.2 choice. No alternate lockfile, dependency upgrade, or diagnostic suppression was introduced.
+## Latest verification
 
-Native QA recorded in the audit PRs includes Apple simulator and Android ARM64 builds and checks
-on iPhone 17, iPad A16, Pixel 9, and Pixel Tablet. These used the isolated `dev.mojeauto.qa` app.
-The merge operation preserved the PR patches and reran local repository checks; it did not repeat
-native device acceptance or upload a release. Earlier reports retain their original test counts,
-dates, and limitations; those counts are not the current integration result.
+The January 2027 results, including the native smoke tests, are in
+[SDK 58 migration](sdk58-migration.md#january-2027-refresh). Keychain and Keystore failures are
+covered only by shared unit tests, and rotated PDF pages were checked with a PDFKit script rather
+than in the application. No physical device was used.
+
+Known minor findings remain open: main database files are deleted before their WAL sidecars, ISO
+dates are sorted with `localeCompare`, and a document preview may race with the release of the same file.
 
 ## CI and release automation
 
@@ -71,18 +72,21 @@ has no CI/CD workflows. Run `nub run check` locally before committing or opening
 dependency installation continues to use the pinned toolchain and Socket Firewall.
 Native builds, signing, and submission remain local; EAS is outside the accepted release setup.
 
-## Historical accessibility verification and release gates
+## Open acceptance and release gates
 
 On 4 November, the user confirmed manual TalkBack and Back-gesture testing on a physical Android
-device. Individual acceptance-criterion results were not recorded. Earlier emulator checks confirmed
-TalkBack activation and touch exploration on phone and tablet; automation did not reliably establish
-spoken content or reading order. See the [TalkBack report](android-material-final-qa-2026-11-03.md#talkback).
+device. Individual results were not recorded, and emulator automation did not reliably establish
+spoken content or reading order. These checks remain open:
 
-Manual TalkBack acceptance should cover navigation and validation announcements, date/time pickers,
-discard dialogs and focus restoration, and PDF navigation and dismissal. The recorded Back tests
-confirmed navigation and dirty-form confirmation, but did not establish an interactive predictive
-preview. Verify both gesture completion and cancellation manually. See the
-[Back-gesture report](android-material-final-qa-2026-11-03.md#predictive-back).
+- **TalkBack and VoiceOver:** with automation disconnected, traverse all tabs or rail items, a form
+  with errors, date and time selectors, a discard dialog, and a PDF. Confirm labels, roles, selection
+  state, focus confinement, and return of focus by listening on a device.
+- **Predictive back:** on phone and tablet, confirm a visible destination preview linked to the
+  gesture, and its cancellation. Earlier checks confirmed only navigation and the dirty-form
+  confirmation; emulators showed the system arrow without a preview.
+- **Foldables:** on a physical Galaxy Z Fold8, check the hinge, One UI, both split orientations, and
+  TalkBack. Coverage so far uses the iPhone Duo simulator and a Pixel 9 Pro Fold emulator.
+- **Performance:** run the [release-build comparison](native-ui-and-performance.md#release-performance-acceptance).
 
 Release preparation still includes physical-device notification delivery, the unavailable registry
 vulnerability audit, signing, store metadata, and acceptance of the intended release artifact.

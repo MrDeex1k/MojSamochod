@@ -7,6 +7,7 @@ import type {
   VehiclePhotoPicker,
   VehiclePhotoSelectionResult,
 } from "@/application/storage/vehicle-photo-picker";
+import { clearTemporaryFiles } from "@/infrastructure/storage/local-vault";
 export type {
   VehiclePhotoPicker,
   VehiclePhotoSelectionResult,
@@ -30,10 +31,6 @@ export class GalleryVehiclePhotoPicker implements VehiclePhotoPicker {
     if (this.selecting || this.detached) return { kind: "cancelled" };
     this.selecting = true;
     try {
-      if (Platform.OS === "ios") {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) return { kind: "denied" };
-      }
       if (Platform.OS === "android") {
         await this.recovery;
         // Drain an older result before assigning the system picker to this form.
@@ -64,6 +61,8 @@ export class GalleryVehiclePhotoPicker implements VehiclePhotoPicker {
     } catch (cause) {
       return { cause, kind: "unavailable" };
     } finally {
+      // The iOS picker leaves the unencrypted original in the temporary directory.
+      await clearTemporaryFiles().catch(() => undefined);
       // A native result can outlive the React surface that launched it. Keep its
       // marker until the replacement surface can read the Expo pending result.
       if (!this.detached || !this.detachPendingSelection) this.clearOwner();

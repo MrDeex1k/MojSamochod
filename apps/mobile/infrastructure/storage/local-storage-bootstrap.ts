@@ -19,8 +19,9 @@ import {
 
 /**
  * `locked`: protected data is unavailable until the device is unlocked.
- * `keys-lost`: encrypted data exists but its device-bound key cannot be read; it is unrecoverable.
- * `unavailable`: encrypted storage cannot be provided, so the application stays closed.
+ * `keys-lost`: encrypted data exists but its device-bound key is gone or damaged; it is unrecoverable.
+ * `unavailable`: encrypted storage cannot be provided right now, so the application stays closed
+ * and offers a retry, never an erase.
  */
 export type LocalStorageFailureKind = "keys-lost" | "locked" | "unavailable";
 

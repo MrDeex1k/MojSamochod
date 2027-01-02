@@ -26,6 +26,13 @@ cloud synchronization. This does not imply that platform diagnostics, store beta
 OS backups or every transitive SDK have been exhaustively network-audited. Review those boundaries
 before publishing privacy declarations; do not claim that no bytes ever leave the device.
 
+## Local encryption
+
+Records and managed files are encrypted with keys bound to the device, as described in
+[Technology](./technology.md#encrypted-local-storage). Losing, resetting or replacing the device
+makes them unrecoverable. The application offers to erase unreadable data only when the keys are
+confirmed missing, damaged or mismatched; a temporary key failure offers a retry.
+
 ## Media access
 
 - Vehicle photos come only from the gallery. Camera and microphone permissions are disabled in
@@ -33,10 +40,14 @@ before publishing privacy declarations; do not claim that no bytes ever leave th
 - Android uses the system photo picker and its selected-URI grant, without first requesting broad
   library access. External-storage and broad media permissions are blocked. The selected file is
   processed into an app-managed copy; square cropping remains available.
-- iOS retains contextual photo-library permission because the currently accepted editable picker
-  uses `UIImagePickerController`. A move to `PHPicker` without broad library access would require
-  replacing its manual crop interaction, not merely removing a permission call. Camera/microphone
+- iOS opens the editable system picker (`UIImagePickerController`) without requesting photo-library
+  access: the picker runs outside the application and returns only the selected photo. The original
+  file name is therefore not available. The photo-library usage description stays in the
+  application metadata because the linked picker module references that API. Camera/microphone
   usage descriptions are absent from the built application.
+- Decrypted images are never written to the `expo-image` disk cache. Startup and erase-all remove
+  disk caches left by earlier releases and, on iOS, the originals the system picker leaves in the
+  temporary directory. The picker's original is also removed right after each selection.
 - Document selection uses the system document picker and copies the chosen attachment into the
   managed store. It is not database import. Keep original user files outside the managed store.
 

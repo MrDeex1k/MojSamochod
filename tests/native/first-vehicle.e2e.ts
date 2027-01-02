@@ -1,23 +1,42 @@
 import { test } from "@e2e-dev/mobile";
-import { expect } from "e2e";
+import { expect, type Locator } from "e2e";
 
-test("keeps the first vehicle after a cold restart", async ({ app, platform, screen }) => {
+test("keeps the first vehicle after a cold restart", async ({ app, device, platform, screen }) => {
   await app.clearState();
 
-  // Tap the blank form gutter on iOS. Numeric keyboards may have no dismiss key.
-  const gutter = { x: 8, y: 200 };
+  // The iOS keyboard can appear after fill resolves. Dismissing it too early leaves it over the
+  // next field, so wait for it first. It never appears when a hardware keyboard is connected.
+  // Tap the blank form gutter: numeric keyboards may have no dismiss key, and
+  // device.dismissKeyboard() finds no point clear of controls on this form.
+  const dismissKeyboard = async () => {
+    if (platform !== "ios") return;
+    await expect
+      .poll(() => device.isKeyboardShown(), { timeout: 3_000 })
+      .toBe(true)
+      .catch(() => undefined);
+    if (!(await device.isKeyboardShown())) return;
+    await screen.tapAt({ x: 8, y: 200 });
+    await expect.poll(() => device.isKeyboardShown()).toBe(false);
+  };
+
+  // scrollUntilVisible accepts a sliver at the screen edge, which is too thin to tap reliably.
+  const reveal = async (target: Locator) => {
+    await screen.scrollUntilVisible(target);
+    const box = await target.boundingBox();
+    if (box && box.height < 24) await screen.swipe({ direction: "down" });
+  };
 
   await screen.getByTestId("first-vehicle-make").fill("Volvo");
   await screen.getByTestId("first-vehicle-model").fill("V60");
-  if (platform === "ios") await screen.tapAt(gutter);
+  await dismissKeyboard();
 
   const capacity = screen.getByTestId("vehicle-fuel-tank-capacity");
-  await screen.scrollUntilVisible(capacity);
+  await reveal(capacity);
   await capacity.fill("50");
-  if (platform === "ios") await screen.tapAt(gutter);
+  await dismissKeyboard();
 
   const save = screen.getByTestId("first-vehicle-save");
-  await screen.scrollUntilVisible(save);
+  await reveal(save);
   await save.tap();
 
   const vehicle = screen.getByText("Volvo V60");

@@ -89,7 +89,6 @@ export function CreateFirstVehicleForm({
 
   const receivePhoto = (result: VehiclePhotoSelectionResult) => {
     if (result.kind === "selected") setPhoto(result);
-    if (result.kind === "denied") setFormError(t("firstVehicle.photoDenied"));
     if (result.kind === "unavailable") setFormError(t("firstVehicle.photoError"));
   };
   useRecoveredVehiclePhoto(photoPicker, setupPhotoOwner, receivePhoto);

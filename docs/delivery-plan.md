@@ -197,7 +197,7 @@ technical contract is in [local reminder notifications](local-reminder-notificat
 refinement and audit PRs #23–#26. The phase delivers resumable erase-all, internal PDF
 previews without outbound document actions, draft preservation, paginated history, shared adaptive
 navigation and accessibility improvements. See the
-[implementation and verification report](code-review-improvements.md) for coverage and remaining
+[current project status](current-status.md#open-acceptance-and-release-gates) for remaining
 release gates. Store-account decisions, final metadata, signing and distribution are deliberately
 handled in the next release-preparation change and do not reopen the implementation phase.
 FREE scope agreed: one vehicle per device, no user-facing data export,
@@ -215,7 +215,7 @@ allowed, but importing datasets from other applications does not. Review OS back
 separately from app-level export. The latest App Store Connect upload is iOS `0.8.2 (7)`
 from 7 November, including the integrated November changes. Apple accepted the package for
 processing; TestFlight availability and device acceptance of that build are not confirmed. See the
-[TestFlight history](testflight-preparation.md). Public store distribution and current account
+[TestFlight notes](testflight-preparation.md). Public store distribution and current account
 readiness require confirmation during release preparation.
 The current pre-release application version is `0.8.2`; reserve `1.0.0` for the first store release.
 Build, signing and submission work remains local on the publisher's MacBook. Do not configure or
@@ -230,7 +230,7 @@ reduction and targeted accessibility checks. The isolated Android database-initi
 after changing font scale remains a known, non-reproduced defect; by product decision it does not
 block the current phase progression. Published privacy information still requires contact details.
 Step 2 implements resumable safe erase-all and internal PDF previews without outbound document
-actions. See the [implementation and verification report](code-review-improvements.md).
+actions.
 
 At the user's request, step 3 work preceded step 2: deferred storage-directory creation, failure
 and interruption regression tests, and four-target native lifecycle checks. The earlier Android
@@ -408,7 +408,7 @@ review the scope instead of introducing remote infrastructure implicitly.
 4. Add automated tests in proportion to business and migration risk.
 5. Run `nub run check`; also run Expo Doctor or React Doctor when required by `AGENTS.md`.
 6. Verify user-visible behavior on the relevant iPhone, iPad, Android phone, and Android tablet
-   targets. Prefer SDK-compatible Expo Go 57 for fast native iterations supported by its bundled
+   targets. Prefer an SDK-compatible Expo Go for fast native iterations supported by its bundled
    modules. Use rebuilt development/release apps for native configuration, dependency changes and
    final acceptance; record which host was tested. Follow the
    [verification matrix](technology.md#verification-matrix).

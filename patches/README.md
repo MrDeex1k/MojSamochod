@@ -46,17 +46,18 @@ Notifications adapts its system presentation callback only under
 argument as `Int`. The patch forwards all option bits to the system callback and
 preserves the usual OptionSet signature in other builds.
 
-Expo UI 58.2.0 includes an Objective-C++ touch-handler helper but does not ship an
+Expo UI 58.2.1 includes an Objective-C++ touch-handler helper but does not ship an
 Apple prebuilt artifact. Its patch splits the helper into an Objective-C++ target
 and imports it into the Swift target, allowing Expo autolinking to compile sources.
+Screens 4.31.0 ships its own `Package.swift`, so its patch must modify that file. A
+"new file" patch leaves both manifests concatenated and breaks SwiftPM resolution.
 Screens 4.31.0's manifest includes its new navigation-bar, tab-item coordinator,
 and bottom-accessory wrapper sources. Its upstream detached-stack guard replaces
 the former local Android header fix.
 
-React Native CSS 3.1.0-rc.0's native wrapper omits React Native 0.88's
-`AssetRegistry` export. The patch forwards it lazily in the source and both
-published CommonJS wrappers. This restores Expo Asset/font loading used by
-Android navigation icons without eagerly evaluating other React Native exports.
+The former `react-native-css@3.1.0-rc.0` patch forwarded React Native 0.88's
+`AssetRegistry` export. It was retired when upgrading to 4.0.0-rc.1, which ships
+the same lazy re-export used by Expo Asset/font loading.
 `apps/mobile/styles/react-native-css-compatibility.test.ts` verifies the actual
 installed wrapper files against this regression.
 
@@ -85,7 +86,7 @@ in the workspace.
 Review these patches and generator workarounds when upgrading either framework.
 They are specific to the experimental SDK 58 SwiftPM integration.
 
-## Encrypted local database (expo-sqlite 58.0.19)
+## Encrypted local database (expo-sqlite 58.0.20)
 
 The app enables `useSQLCipher` for `expo-sqlite`, so both platforms build the
 vendored SQLCipher amalgamation instead of plain SQLite. The SwiftPM manifest in

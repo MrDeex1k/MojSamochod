@@ -3,6 +3,7 @@ package expo.modules.documentpreview
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import expo.modules.kotlin.exception.CodedException
@@ -23,6 +24,8 @@ internal class VaultArgumentException : CodedException("ERR_VAULT_ARGUMENT", "Th
 internal class VaultKeyMissingException : CodedException("ERR_VAULT_KEY_MISSING", "The vault key is missing", null)
 internal class VaultKeyInvalidException(cause: Throwable? = null) :
   CodedException("ERR_VAULT_KEY_INVALID", "The vault key cannot be unwrapped", cause)
+internal class VaultKeyUnavailableException(cause: Throwable) :
+  CodedException("ERR_VAULT_KEY_UNAVAILABLE", "The vault key cannot be read right now", cause)
 
 internal enum class VaultKeyKind(val fileName: String) {
   DATABASE("database.key"),
@@ -81,12 +84,13 @@ internal object VaultKeys {
     }
   }
 
+  /** Reports "invalid" only for permanent damage; a failure that may pass is thrown so startup can be retried. */
   fun state(context: Context, kind: VaultKeyKind): String = synchronized(lock) {
     if (!file(context, kind).exists()) return "absent"
     try {
       read(context, kind).fill(0)
       "present"
-    } catch (_: Exception) {
+    } catch (_: VaultKeyInvalidException) {
       "invalid"
     }
   }
@@ -95,19 +99,27 @@ internal object VaultKeys {
     val source = file(context, kind)
     if (!source.exists()) throw VaultKeyMissingException()
     try {
+      // File.length() returns 0 on I/O errors, so check the size only after a successful read.
       val wrapped = source.readBytes()
-      require(wrapped.size == 1 + 12 + KEY_LENGTH + 16 && wrapped[0] == VERSION)
-      val key = wrappingKey(create = false) ?: throw IllegalStateException("Wrapping key is missing")
+      if (wrapped.size != 1 + 12 + KEY_LENGTH + 16 || wrapped[0] != VERSION) throw VaultKeyInvalidException()
+      val key = wrappingKey(create = false) ?: throw VaultKeyInvalidException()
       val cipher = Cipher.getInstance("AES/GCM/NoPadding")
       cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, wrapped, 1, 12))
       cipher.updateAAD(associatedData(kind))
       val value = cipher.doFinal(wrapped, 13, wrapped.size - 13)
-      check(value.size == KEY_LENGTH)
+      if (value.size != KEY_LENGTH) throw VaultKeyInvalidException()
       value
+    } catch (error: VaultKeyInvalidException) {
+      throw error
     } catch (error: Exception) {
-      throw VaultKeyInvalidException(error)
+      throw if (isPermanent(error)) VaultKeyInvalidException(error) else VaultKeyUnavailableException(error)
     }
   }
+
+  /** Keystore wraps its errors, so the cause chain decides. Unknown failures count as temporary. */
+  private fun isPermanent(error: Throwable): Boolean = generateSequence(error) { it.cause }
+    .take(8)
+    .any { it is AEADBadTagException || it is KeyPermanentlyInvalidatedException }
 
   fun create(context: Context, kind: VaultKeyKind) = synchronized(lock) {
     val target = file(context, kind)

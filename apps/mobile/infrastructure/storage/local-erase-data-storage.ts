@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { Image as ExpoImage } from "expo-image";
 import {
   eraseStages,
   type EraseStage,
@@ -6,6 +7,7 @@ import {
 } from "@/application/storage/erase-all-data";
 import type { AppDatabase } from "@/infrastructure/database/database";
 import { clearUserData } from "@/infrastructure/database/clear-user-data";
+import { clearTemporaryFiles } from "./local-vault";
 import {
   eraseCheckpointName,
   eraseKeysStage,
@@ -47,6 +49,9 @@ export class LocalEraseDataStorage implements EraseDataStorage {
     const cache = new Directory(Paths.cache);
     if (!cache.exists) cache.create({ idempotent: true });
     for (const entry of cache.list()) entry.delete();
+    await ExpoImage.clearDiskCache();
+    await ExpoImage.clearMemoryCache();
+    await clearTemporaryFiles();
   }
   private checkpoint(stage: string) {
     return new File(Paths.document, eraseCheckpointName(stage));

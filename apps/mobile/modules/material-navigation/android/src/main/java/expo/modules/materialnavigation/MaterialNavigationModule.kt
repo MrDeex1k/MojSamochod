@@ -27,7 +27,12 @@ class MaterialNavigationModule : Module() {
 
 class MaterialRailView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   private val onSelect by EventDispatcher()
+  // React Native ignores layout requests from native children, so menu and indicator changes
+  // made after the first layout would otherwise keep their stale bounds. A getter is required
+  // because the superclass constructor already requests layout.
+  override val shouldUseAndroidLayout: Boolean get() = true
   private val rail = NavigationRailView(ContextThemeWrapper(context, com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar))
+  private var currentLabels: List<String> = emptyList()
   var selectedIndex = 0
     set(value) { field = value; if (rail.menu.size() > value && value >= 0) rail.menu.getItem(value).isChecked = true }
   init {
@@ -37,9 +42,12 @@ class MaterialRailView(context: Context, appContext: AppContext) : ExpoView(cont
     addView(rail, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
   }
   fun setLabels(labels: List<String>) {
+    val next = labels.take(4)
+    if (next == currentLabels) return
+    currentLabels = next
     rail.menu.clear()
     val icons = listOf(R.drawable.material_car, R.drawable.material_fuel, R.drawable.material_event, R.drawable.material_settings)
-    labels.take(4).forEachIndexed { index, label -> rail.menu.add(0, index + 1, index, label).setIcon(icons[index]) }
+    next.forEachIndexed { index, label -> rail.menu.add(0, index + 1, index, label).setIcon(icons[index]) }
     selectedIndex = selectedIndex
   }
   fun setPalette(colors: List<String>) {
