@@ -99,8 +99,10 @@ internal object VaultKeys {
     val source = file(context, kind)
     if (!source.exists()) throw VaultKeyMissingException()
     try {
+      val expectedSize = 1 + 12 + KEY_LENGTH + 16
+      if (source.length() != expectedSize.toLong()) throw VaultKeyInvalidException()
       val wrapped = source.readBytes()
-      if (wrapped.size != 1 + 12 + KEY_LENGTH + 16 || wrapped[0] != VERSION) throw VaultKeyInvalidException()
+      if (wrapped.size != expectedSize || wrapped[0] != VERSION) throw VaultKeyInvalidException()
       val key = wrappingKey(create = false) ?: throw VaultKeyInvalidException()
       val cipher = Cipher.getInstance("AES/GCM/NoPadding")
       cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, wrapped, 1, 12))

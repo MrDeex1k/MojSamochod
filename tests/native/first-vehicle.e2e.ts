@@ -14,6 +14,7 @@ test("keeps the first vehicle after a cold restart", async ({ app, device, platf
       .poll(() => device.isKeyboardShown(), { timeout: 3_000 })
       .toBe(true)
       .catch(() => undefined);
+    if (!(await device.isKeyboardShown())) return;
     await screen.tapAt({ x: 8, y: 200 });
     await expect.poll(() => device.isKeyboardShown()).toBe(false);
   };

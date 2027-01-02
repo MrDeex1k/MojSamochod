@@ -16,11 +16,25 @@ public class DocumentPreviewModule: Module {
 
       let bounds = page.bounds(for: .mediaBox)
       guard bounds.width > 0, bounds.height > 0 else { throw PreviewError.invalidDocument }
-      // The media box ignores page rotation, while the thumbnail is drawn rotated.
+      // Render at scale 1 so pixel dimensions match Android (max 1600 px) regardless of screen scale.
       let isSideways = page.rotation % 180 != 0
       let size = isSideways ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
       let ratio = min(1600 / size.width, 1600 / size.height)
-      let image = page.thumbnail(of: CGSize(width: size.width * ratio, height: size.height * ratio), for: .mediaBox)
+      let targetSize = CGSize(
+        width: max(1, (size.width * ratio).rounded()),
+        height: max(1, (size.height * ratio).rounded())
+      )
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      format.opaque = true
+      let image = UIGraphicsImageRenderer(size: targetSize, format: format).image { context in
+        UIColor.white.setFill()
+        context.fill(CGRect(origin: .zero, size: targetSize))
+        let cg = context.cgContext
+        cg.translateBy(x: 0, y: targetSize.height)
+        cg.scaleBy(x: ratio, y: -ratio)
+        page.draw(with: .mediaBox, to: cg)
+      }
       guard let data = image.pngData() else { throw PreviewError.invalidDocument }
       let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("document-previews")
       try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
