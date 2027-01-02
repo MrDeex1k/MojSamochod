@@ -56,6 +56,14 @@ jest.mock("expo-file-system", () => {
     Directory: MockDirectory,
   };
 });
+const mockClearDiskCache = jest.fn();
+const mockClearMemoryCache = jest.fn();
+jest.mock("expo-image", () => ({
+  Image: {
+    clearDiskCache: () => mockClearDiskCache(),
+    clearMemoryCache: () => mockClearMemoryCache(),
+  },
+}));
 jest.mock("@/infrastructure/database/clear-user-data", () => ({ clearUserData: jest.fn() }));
 const mockClearTemporaryFiles = jest.fn();
 jest.mock("./local-vault", () => ({ clearTemporaryFiles: () => mockClearTemporaryFiles() }));
@@ -79,7 +87,19 @@ beforeEach(() => {
   mockPaths.clear();
   mockFailDeletion = false;
   mockFailList = false;
+  mockClearDiskCache.mockReset().mockResolvedValue(true);
+  mockClearMemoryCache.mockReset().mockResolvedValue(true);
   mockClearTemporaryFiles.mockReset().mockResolvedValue(undefined);
+});
+
+it("clears both disk and memory image caches before completing file erasure", async () => {
+  mockClearMemoryCache.mockRejectedValueOnce(new Error("Cache error"));
+  expect((await make().erase()).ok).toBe(false);
+  expect(mockPaths.has("/documents/erase-data-completed-files")).toBe(false);
+  expect((await make().resume()).ok).toBe(true);
+  expect(mockClearDiskCache).toHaveBeenCalledTimes(2);
+  expect(mockClearMemoryCache).toHaveBeenCalledTimes(2);
+  expect(mockPaths.has("/documents/erase-data-completed-files")).toBe(true);
 });
 
 it("keeps the erase pending until temporary picker originals are removed", async () => {

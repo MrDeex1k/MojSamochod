@@ -62,7 +62,7 @@ export class GalleryVehiclePhotoPicker implements VehiclePhotoPicker {
       return { cause, kind: "unavailable" };
     } finally {
       // The iOS picker leaves the unencrypted original in the temporary directory.
-      if (Platform.OS === "ios") await clearTemporaryFiles().catch(() => undefined);
+      await clearTemporaryFiles().catch(() => undefined);
       // A native result can outlive the React surface that launched it. Keep its
       // marker until the replacement surface can read the Expo pending result.
       if (!this.detached || !this.detachPendingSelection) this.clearOwner();

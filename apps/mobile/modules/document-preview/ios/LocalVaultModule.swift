@@ -70,14 +70,21 @@ public class LocalVaultModule: Module {
     // The system photo picker leaves the selected original in the app's temporary directory.
     AsyncFunction("clearTemporaryFiles") {
       let manager = FileManager.default
-      let entries = try manager.contentsOfDirectory(at: manager.temporaryDirectory, includingPropertiesForKeys: nil)
+      let entries = try manager.contentsOfDirectory(
+        at: manager.temporaryDirectory,
+        includingPropertiesForKeys: nil,
+        options: [.skipsHiddenFiles]
+      )
       var failure: Error?
-      for entry in entries {
+      for entry in entries where !entry.lastPathComponent.hasPrefix("com.apple.") {
         do {
           try manager.removeItem(at: entry)
-        } catch {
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {
           // The system may have removed the entry already; keep clearing the others.
-          if manager.fileExists(atPath: entry.path) { failure = error }
+        } catch let error as POSIXError where error.code == .ENOENT {
+          // Same race surfaced as a POSIX error.
+        } catch {
+          failure = error
         }
       }
       if let failure { throw failure }

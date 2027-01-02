@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import LocalVaultModule, {
   type LocalVaultNativeModule,
 } from "@/modules/document-preview/src/LocalVaultModule";
@@ -23,7 +25,8 @@ export function localVault(): LocalVaultNativeModule {
   return LocalVaultModule;
 }
 
-/** Removes unencrypted copies left in the system temporary directory; web has none. */
+/** Removes unencrypted copies left in the iOS temporary directory; Android and web have none. */
 export async function clearTemporaryFiles(): Promise<void> {
+  if (Platform.OS !== "ios") return;
   await LocalVaultModule?.clearTemporaryFiles();
 }

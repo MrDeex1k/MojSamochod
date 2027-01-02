@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { Image as ExpoImage } from "expo-image";
 import {
   eraseStages,
   type EraseStage,
@@ -48,6 +49,8 @@ export class LocalEraseDataStorage implements EraseDataStorage {
     const cache = new Directory(Paths.cache);
     if (!cache.exists) cache.create({ idempotent: true });
     for (const entry of cache.list()) entry.delete();
+    await ExpoImage.clearDiskCache();
+    await ExpoImage.clearMemoryCache();
     await clearTemporaryFiles();
   }
   private checkpoint(stage: string) {
