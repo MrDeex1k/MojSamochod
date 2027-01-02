@@ -1,7 +1,7 @@
 # Current project status
 
-Status as of 1 January 2027. The latest App Store Connect upload, iOS 0.8.2 (7), was built from
-`def27d5` on 7 November 2026 and does not contain the later changes listed below.
+Status as of 2 January 2027. The latest App Store Connect upload, iOS 0.8.2 (9), was built from
+`de881e8` and contains all changes listed below.
 
 ## Application on main
 
@@ -19,10 +19,10 @@ database export, import, backup, or restore. See [product scope](product-scope.m
 [privacy and permissions](privacy-and-permissions.md).
 
 The application uses Expo 58.1.5 and React Native 0.88.2. Native configuration declares version
-0.8.2, iOS build 7, and Android version code 1. The latest App Store Connect upload is
-iOS 0.8.2 (7), accepted on 7 November and reported as processing by Apple. TestFlight availability
-and installation of the uploaded build are not yet verified. The user explicitly requested skipping
-the physical-device start check after automation failed. No public store release was submitted. See
+0.8.2, iOS build 9, and Android version code 1. Apple accepted iOS 0.8.2 (9) on 2 January 2027 and
+reported it as processing. TestFlight availability, a cold start on a physical iPhone, and the
+migration of existing data to encrypted storage on that device are not yet verified. No public
+store release was submitted. See
 [TestFlight history](testflight-preparation.md) and the [delivery plan](delivery-plan.md).
 
 ## Integrated changes
@@ -44,7 +44,7 @@ the physical-device start check after automation failed. No public store release
   native build and release documentation. See [native QA builds](native-qa-builds.md)
   and [Xcode project preparation](xcode-json-project-format.md).
 
-After the 7 November upload:
+After the 7 November upload of build 7:
 
 - [#27](https://github.com/MrDeex1k/MojSamochod/pull/27): data-integrity and workspace-performance
   audit fixes.

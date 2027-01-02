@@ -1,6 +1,6 @@
 # Przygotowanie TestFlight
 
-Stan na 2026-11-07. Dystrybucja Androida pozostaje odłożona przez wydawcę.
+Stan na 2027-01-02. Dystrybucja Androida pozostaje odłożona przez wydawcę.
 
 ## Tożsamość
 
@@ -8,24 +8,27 @@ Stan na 2026-11-07. Dystrybucja Androida pozostaje odłożona przez wydawcę.
 - Nazwa pod ikoną: `Moje Auto`.
 - Bundle ID: `pl.jakubbatycki.mojeauto`; SKU: `mojeauto-ios`.
 - Apple Team ID: `KV9BUW5GTH`.
-- Ostatni wysłany build: `0.8.2 (7)`, Expo SDK 58.
+- Ostatni wysłany build: `0.8.2 (9)`, Expo SDK 58.
 - Wydawca ma aktywne członkostwo i zgłosił utworzenie rekordu aplikacji.
 - Kontakt aplikacji: `mycar@mail.batycki.dev`.
 
 ## Historia buildów
 
-| Build       | Data       | Stan                                                                             |
-| ----------- | ---------- | -------------------------------------------------------------------------------- |
-| `0.8.2 (7)` | 2026-11-07 | Przyjęty przez Apple. Zimny start i dostępność w TestFlight nie są potwierdzone. |
-| `0.8.2 (6)` | 2026-11-04 | Tylko lokalne archiwum; nie ustalono, czy było wysłane. Nie używać tego numeru.  |
-| `0.8.2 (5)` | 2026-10-12 | Przyjęty. Lokalny Release sprawdzony na fizycznym iPhonie 15 Pro.                |
-| `0.8.1 (4)` | 2026-10-03 | Przyjęty. Nowy ekran startowy sprawdzony na fizycznym iPhonie.                   |
-| `0.8.1 (3)` | 2026-10-03 | Przyjęty. Pierwszy build na Expo SDK 58.                                         |
-| `0.8.0 (2)` | 2026-10-01 | Przyjęty. Naprawia awarię przy starcie na iOS 27 (cykl życia UIScene).           |
-| `0.8.0 (1)` | 2026-09-22 | Przyjęty, ale kończy się awarią przy starcie na iOS 27.                          |
+| Build       | Data       | Stan                                                                                                     |
+| ----------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| `0.8.2 (9)` | 2027-01-02 | Przyjęty przez Apple, w trakcie przetwarzania. Zimny start na fizycznym iPhonie pominięty przed wysyłką. |
+| `0.8.2 (8)` | 2026-11-25 | Wysłany (`9982fb7`); dalszy stan nie jest potwierdzony.                                                  |
+| `0.8.2 (7)` | 2026-11-07 | Przyjęty przez Apple. Zimny start i dostępność w TestFlight nie są potwierdzone.                         |
+| `0.8.2 (6)` | 2026-11-04 | Tylko lokalne archiwum; nie ustalono, czy było wysłane. Nie używać tego numeru.                          |
+| `0.8.2 (5)` | 2026-10-12 | Przyjęty. Lokalny Release sprawdzony na fizycznym iPhonie 15 Pro.                                        |
+| `0.8.1 (4)` | 2026-10-03 | Przyjęty. Nowy ekran startowy sprawdzony na fizycznym iPhonie.                                           |
+| `0.8.1 (3)` | 2026-10-03 | Przyjęty. Pierwszy build na Expo SDK 58.                                                                 |
+| `0.8.0 (2)` | 2026-10-01 | Przyjęty. Naprawia awarię przy starcie na iOS 27 (cykl życia UIScene).                                   |
+| `0.8.0 (1)` | 2026-09-22 | Przyjęty, ale kończy się awarią przy starcie na iOS 27.                                                  |
 
-Build `0.8.2 (7)` powstał z `main` (`def27d5`). Archiwum `MojeAuto-0.8.2-7-def27d5` jest w Organizerze
-Xcode pod datą 2026-11-07. Po przetworzeniu przez Apple należy zainstalować go z TestFlight,
+Build `0.8.2 (9)` powstał z `main` (`de881e8`). Archiwum `MojeAuto-0.8.2-9-de881e8` jest w Organizerze
+Xcode pod datą 2027-01-02. To pierwszy wysłany build z szyfrowaniem danych: przy pierwszym uruchomieniu
+przenosi istniejącą bazę i pliki do zaszyfrowanego magazynu. Po przetworzeniu przez Apple należy zainstalować go z TestFlight,
 sprawdzić zimny start i pracę na istniejących danych. Żadnego buildu nie zgłoszono do App Store.
 
 ## Lokalna procedura
