@@ -15,7 +15,7 @@
       "appleTeamId": "KV9BUW5GTH",
       "icon": "./assets/app-icons/Car.icon",
       "bundleIdentifier": "pl.jakubbatycki.mojeauto",
-      "buildNumber": "7",
+      "buildNumber": "9",
       "supportsTablet": true
     },
     "android": {
