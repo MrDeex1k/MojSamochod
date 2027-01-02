@@ -27,7 +27,7 @@ Keep the report and all related details confidential until the Project Owner exp
 
 ## Authorization and testing
 
-This policy does not grant permission to use the Project contrary to `LICENSE`, access another person's data, test systems or accounts you do not own, disrupt services, conduct denial-of-service testing, use social engineering, or violate applicable law.
+`LICENSE` permits building and running the Project in your own local environment to prepare a vulnerability report. This policy does not grant permission to use the Project contrary to `LICENSE`, access another person's data, test systems or accounts you do not own, disrupt services, conduct denial-of-service testing, use social engineering, or violate applicable law.
 
 If active testing beyond your own local environment would be required, request written authorization through Private Vulnerability Reporting before performing it. Stop testing and report immediately if you encounter personal data, credentials, or access to another user's environment.
 

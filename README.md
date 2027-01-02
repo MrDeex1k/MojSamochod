@@ -32,7 +32,7 @@ NativeWind 5 pozostaje wersją przedprodukcyjną. Projekt korzysta z niej świad
 .
 ├── apps/
 │   └── mobile/       # aplikacja React Native + Expo
-├── .github/          # issue and pull request templates
+├── .github/          # issue forms and pull request template
 ├── package.json      # skrypty główne i konfiguracja workspace
 └── nub.lock          # local generated NUB lockfile (ignored by Git)
 ```
@@ -120,10 +120,10 @@ chore(repo): update tooling
 - Pomysły i pytania: [GitHub Discussions](https://github.com/MrDeex1k/MojSamochod/discussions)
 - Podatności: [GitHub Private Vulnerability Reporting](https://github.com/MrDeex1k/MojSamochod/security/advisories/new)
 
-Przed przesłaniem zmian przeczytaj `CONTRIBUTING.md` oraz `CLA.md`. Zasad bezpieczeństwa dotyczących zgłoszeń należy szukać w `SECURITY.md`.
+Projekt nie przyjmuje kodu z zewnątrz: pull requesty mogą otwierać tylko właściciel i zaproszeni współpracownicy. Zasady zgłoszeń opisuje [CONTRIBUTING.md](./CONTRIBUTING.md), a zgłaszania podatności [SECURITY.md](./SECURITY.md).
 
 ## Licencja
 
-Repozytorium jest publicznie widoczne, ale nie jest projektem open source. Szczegółowe warunki znajdują się w `LICENSE`.
+Repozytorium jest publicznie widoczne, ale nie jest projektem open source. Kod można przeglądać, a uruchamiać lokalnie tylko w celu przygotowania zgłoszenia dotyczącego projektu. Inne użycie wymaga pisemnej zgody właściciela. Wiążące warunki znajdują się w [LICENSE](./LICENSE).
 
 Copyright © 2026 Jakub Batycki. All rights reserved.

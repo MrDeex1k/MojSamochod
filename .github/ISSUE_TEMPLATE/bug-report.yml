@@ -68,3 +68,5 @@ body:
           required: true
         - label: This report does not describe a security vulnerability.
           required: true
+        - label: I have read CONTRIBUTING.md and accept its terms for the use of feedback.
+          required: true
